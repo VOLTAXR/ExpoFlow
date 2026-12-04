@@ -254,17 +254,42 @@ def f07_errors() -> None:
 # ---------------------------------------------------------------- F08 真实模型公式
 
 def f08_real_model_formula() -> None:
-    """用交付 Excel 里真实出现的复杂公式测试。"""
+    """用交付 Excel 里真实出现的复杂公式测试。
+
+    不再依赖"本地已有生成好的 xlsx"（CI 上没有 projects/）：
+    找不到现成文件时，用真实渲染器现场生成一份模型再求值。
+    """
+    tmp = None
     try:
         from openpyxl import load_workbook
 
-        # 找任意一个已生成的项目 xlsx
         candidates = list((ROOT / "projects").glob("*/07-交付文件/*.xlsx"))
-        if not candidates:
-            record("F08", "真实模型公式求值", False, "无已生成 xlsx 可测")
-            return
+        if candidates:
+            xlsx = candidates[0]
+        else:
+            # 现场生成：与 deliver 阶段完全相同的渲染路径（CI 上没有 projects/）
+            import os as _os
+            import tempfile
+            from expoflow import model as M
+            from expoflow.render import xlsx as XLSX
 
-        wb = load_workbook(str(candidates[0]))
+            params = dict(M.DEFAULT_PARAMS)
+            params.update({"city": "苏州", "mall": "公式测试",
+                           "city_population_wan": 1304.77,
+                           "city_gdp_yi": 27695.1,
+                           "mall_daily_footfall": 25000.0})
+            mr = M.run_model(params)
+            fd, path = tempfile.mkstemp(suffix=".xlsx")
+            _os.close(fd)
+            tmp = Path(path)
+            xm = XLSX.ExcelModel("公式测试模型", mr["params"])
+            xm.fill_sensitivity(mr.get("sensitivity", []))
+            xm.add_data_sheet([])
+            xm.add_notes_sheet(["测试用"])
+            xm.save(tmp)
+            xlsx = tmp
+
+        wb = load_workbook(str(xlsx))
         ws = wb["情景测算"]
         ev = F.FormulaEvaluator(wb)
 
@@ -296,6 +321,12 @@ def f08_real_model_formula() -> None:
             print("       错误样例：", errors[:3])
     except Exception as exc:  # noqa: BLE001
         record("F08", "真实模型公式求值", False, f"{type(exc).__name__}: {exc}")
+    finally:
+        if tmp is not None:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 CASES = [f01_arithmetic, f02_references, f03_nested_parens, f04_strings,
