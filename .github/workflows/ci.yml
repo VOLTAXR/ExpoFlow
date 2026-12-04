@@ -59,6 +59,11 @@ jobs:
       - name: Research routing and fallback test
         run: python tests/test_research_routing.py
 
+      - name: End-to-end CLI test (network off)
+        env:
+          EXPOFLOW_E2E_NETWORK: "0"
+        run: python tests/test_e2e_cli.py
+
       - name: Skill spec validation
         run: python tests/validate_skills.py
 

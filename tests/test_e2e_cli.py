@@ -36,6 +36,14 @@ def record(cid: str, name: str, ok: bool, detail: str, evidence: str = "") -> No
         print(f"       证据: {evidence}")
 
 
+def skip(cid: str, name: str, detail: str) -> None:
+    """按环境变量跳过的用例：既不算通过，也不算失败。"""
+    RESULTS.append({"id": cid, "name": name, "status": "skipped",
+                    "detail": detail, "evidence": ""})
+    print(f"[SKIP] {cid} {name}")
+    print(f"       {detail}")
+
+
 def cli(*args: str, timeout: int = 900) -> tuple[int, dict | str]:
     """调用真实 CLI，返回 (退出码, 解析后的 JSON 或原始文本)。"""
     proc = subprocess.run(
@@ -69,31 +77,75 @@ def e2e01_cli_available() -> None:
 def e2e02_real_collect() -> None:
     """真实执行 collect 阶段：不得出现签名/参数类错误。
 
-    这是旧测试套件漏掉的缺陷（PL.collect(..., space=...) → TypeError）
-    的回归用例：即使联网不可用，也不允许以 TypeError 失败。
+    回归对象（旧测试套件漏掉的缺陷）：
+    旧代码 `PL.collect(project_id, sources, space=...)` 而 pipeline.collect 不接受
+    `space`，真实运行时必然 TypeError；而 E01 用 stub 替换了 stage_collect，
+    所以永远测不出来。
+
+    这里做两层：
+    1) 契约层：用 stub 替换 pipeline.collect，验证 stage_collect 只传它支持的参数
+       （快、确定、不依赖网络）；
+    2) 真实层：联网可用时再真跑一次 CLI。
     """
-    pid = f"E2E-采集-{int(time.time()) % 100000}"
+    proj = "苏州-E2E采集-C01"
     try:
-        rc, _ = cli("new", "苏州", "E2E采集", "--seq", "C01", timeout=120)
-        proj = f"苏州-E2E采集-C01"
         cleanup(proj)
-        rc, created = cli("new", "苏州", "E2E采集", "--seq", "C01", timeout=120)
+        rc, _ = cli("new", "苏州", "E2E采集", "--seq", "C01", timeout=120)
         if rc != 0:
-            record("E2E-02", "真实 collect 阶段", False, f"建项目失败 rc={rc}")
+            record("E2E-02", "真实 collect 阶段", False, "建项目失败")
             return
+
+        # ---- 1) 契约层：直接调用 stage_collect，用 stub 捕获传参
+        script = (
+            "import sys, json\n"
+            f"sys.path.insert(0, {str(ROOT / 'core')!r})\n"
+            "from expoflow import pipeline as PL\n"
+            "captured = {}\n"
+            "def stub(project_id, sources, **kw):\n"
+            "    captured['kwargs'] = list(kw)\n"
+            "    captured['n'] = len(sources)\n"
+            "    return {'attempted': len(sources), 'succeeded': 0,\n"
+            "            'backends_used': [], 'results': [], 'mode': 'stub'}\n"
+            "PL.collect = stub\n"
+            "from expoflow import stages as ST\n"
+            f"out = ST.stage_collect({proj!r}, {{}})\n"
+            "print(json.dumps({'ok': True, 'kwargs': captured.get('kwargs')}))\n"
+        )
+        proc = subprocess.run([PY, "-c", script], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", cwd=str(ROOT),
+                              env=ENV, timeout=180)
+        contract_ok = False
+        kwargs = None
+        if proc.returncode == 0 and proc.stdout.strip():
+            try:
+                d = json.loads(proc.stdout.strip().splitlines()[-1])
+                contract_ok = bool(d.get("ok"))
+                kwargs = d.get("kwargs")
+            except json.JSONDecodeError:
+                pass
+        if not contract_ok:
+            record("E2E-02", "collect 阶段参数契约", False,
+                   "stage_collect 调用失败（可能是参数不匹配）",
+                   evidence=(proc.stderr or proc.stdout)[:400])
+            return
+
+        if os.environ.get("EXPOFLOW_E2E_NETWORK") == "0":
+            record("E2E-02", "collect 阶段参数契约", True,
+                   f"契约通过（kwargs={kwargs}）；联网用例按环境变量跳过")
+            return
+
+        # ---- 2) 真实层：联网真跑
         cli("stage", "init", proj, timeout=180)
         cli("stage", "prerequisites", proj, timeout=180)
         rc, out = cli("stage", "collect", proj, timeout=900)
         text = json.dumps(out, ensure_ascii=False) if isinstance(out, dict) else str(out)
-        typeerror = "TypeError" in text
-        # 采集成功或"后端不可用"都算通过；TypeError 一定算失败
-        ok = (not typeerror)
-        detail = f"rc={rc}, TypeError={typeerror}"
+        ok = "TypeError" not in text
+        detail = f"契约 kwargs={kwargs}; 真实运行 TypeError={'TypeError' in text}"
         if isinstance(out, dict):
-            detail += f", status={out.get('status')}, error={str(out.get('error'))[:90]}"
-        record("E2E-02", "真实 collect 阶段无参数错误", ok, detail, evidence=text[:400])
+            detail += f", status={out.get('status')}"
+        record("E2E-02", "真实 collect 阶段", ok, detail, evidence=text[:400])
     finally:
-        cleanup("苏州-E2E采集-C01")
+        cleanup(proj)
 
 
 # ---------------------------------------------------------------- E2E-03 十四阶段全链路
@@ -101,8 +153,7 @@ def e2e02_real_collect() -> None:
 def e2e03_full_pipeline() -> None:
     """真实跑完 14 阶段（含人工闸门与归档），不使用 stub。"""
     if os.environ.get("EXPOFLOW_E2E_NETWORK") == "0":
-        record("E2E-03", "14 阶段真实全链路", True, "按 EXPOFLOW_E2E_NETWORK=0 跳过", )
-        RESULTS[-1]["status"] = "skipped"
+        skip("E2E-03", "14 阶段真实全链路", "按 EXPOFLOW_E2E_NETWORK=0 跳过（无网环境）")
         return
     proj = "苏州-E2E全链路-F01"
     try:
@@ -169,11 +220,41 @@ def e2e04_offline_path() -> None:
             return
         cli("stage", "init", proj, timeout=180)
         cli("stage", "prerequisites", proj, timeout=180)
-        # 注入本地模拟资料（离线唯一数据来源）
-        seed = ROOT / "logs" / "acceptance" / "offline-ingest.json"
-        if not seed.exists():
-            record("E2E-04", "离线模式可跑通", False, "缺少离线资料样例", evidence=str(seed))
-            return
+        # 注入本地模拟资料（离线唯一数据来源）。样例在测试内生成，
+        # 不依赖 logs/ 下任何本地文件（logs/ 被 .gitignore 排除，CI 上没有）。
+        seed = ROOT / "tests" / "_offline_seed.json"
+        seed.write_text(json.dumps({"documents": [
+            {"name": "离线示例资料", "path": "D:/example/offline.txt",
+             "source_name": "本地导入（测试）",
+             "source_url": "https://example.com/offline-source",
+             "metric": "年末常住人口", "value": 1304.77, "unit": "万人",
+             "period": "2025年", "caliber": "常住人口口径",
+             "publish_date": "2026-04-30", "region": "苏州"},
+            {"name": "离线示例资料", "path": "D:/example/offline.txt",
+             "source_name": "本地导入（测试）",
+             "source_url": "https://example.com/offline-source",
+             "metric": "地区生产总值", "value": 27695.1, "unit": "亿元",
+             "period": "2025年", "caliber": "按当年价格计算",
+             "publish_date": "2026-04-30", "region": "苏州"},
+            {"name": "离线示例资料", "path": "D:/example/offline.txt",
+             "source_name": "本地导入（测试）",
+             "source_url": "https://example.com/offline-source",
+             "metric": "人均地区生产总值", "value": 21.3, "unit": "万元",
+             "period": "2025年", "caliber": "按常住人口计算",
+             "publish_date": "2026-04-30", "region": "苏州"},
+            {"name": "离线示例资料", "path": "D:/example/offline.txt",
+             "source_name": "本地导入（测试）",
+             "source_url": "https://example.com/offline-source",
+             "metric": "居民人均可支配收入", "value": 90125, "unit": "元",
+             "period": "2025年", "caliber": "全体居民口径",
+             "publish_date": "2026-04-30", "region": "苏州"},
+            {"name": "离线示例资料", "path": "D:/example/offline.txt",
+             "source_name": "本地导入（测试）",
+             "source_url": "https://example.com/offline-source",
+             "metric": "社会消费品零售总额", "value": 9092.2, "unit": "亿元",
+             "period": "2025年", "caliber": "含批发零售住宿餐饮",
+             "publish_date": "2026-04-30", "region": "苏州"},
+        ]}, ensure_ascii=False), encoding="utf-8")
         rc, ing = cli("ingest", proj, "--file", str(seed), timeout=180)
         n = ing.get("count", 0) if isinstance(ing, dict) else 0
         # 离线采集：不应崩溃；随后各阶段可执行
@@ -187,6 +268,10 @@ def e2e04_offline_path() -> None:
         ok = n >= 5 and len(done) == 7
         record("E2E-04", "离线模式可跑通", ok,
                f"本地资料入库 {n} 条；离线分析完成 {len(done)}/7 阶段")
+        try:
+            seed.unlink()
+        except OSError:
+            pass
     except subprocess.TimeoutExpired:
         record("E2E-04", "离线模式可跑通", False, "执行超时")
     finally:
@@ -198,8 +283,7 @@ def e2e04_offline_path() -> None:
 def e2e05_web_fetch_without_ego() -> None:
     """无 Ego Lite 时，web_fetch 必须能真实取到公开页面（防 UA 被封）。"""
     if os.environ.get("EXPOFLOW_E2E_NETWORK") == "0":
-        record("E2E-05", "无 Ego Lite 真实抓取", True, "按环境变量跳过")
-        RESULTS[-1]["status"] = "skipped"
+        skip("E2E-05", "无 Ego Lite 真实抓取", "按 EXPOFLOW_E2E_NETWORK=0 跳过（无网环境）")
         return
     code = (
         "import json,sys;"
@@ -240,8 +324,8 @@ def e2e06_period_extraction() -> None:
                               encoding="utf-8", errors="replace", cwd=str(ROOT), env=ENV, timeout=120)
         items = json.loads(proc.stdout.strip().splitlines()[-1])
     except Exception as exc:  # noqa: BLE001
-        record("E2E-06", "报告期抽取正确", True, f"缺少样本文件，跳过（{type(exc).__name__}）")
-        RESULTS[-1]["status"] = "skipped"
+        skip("E2E-06", "报告期抽取正确",
+             f"缺少样本文件，跳过（{type(exc).__name__}）：样本来自本地项目原始数据，不随仓库分发")
         return
     if not items:
         record("E2E-06", "报告期抽取正确", False, "未抽取到任何指标")

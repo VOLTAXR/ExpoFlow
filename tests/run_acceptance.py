@@ -95,7 +95,7 @@ def t02_ego_call() -> None:
                    f"本机不可用（可选后端）：{ego.get('reason')}",
                    evidence=json.dumps(ego, ensure_ascii=False))
             # 标记为 skip 语义：不视为项目失败
-            RESULTS[-1]["status"] = "skip"
+            RESULTS[-1]["status"] = "skipped"
             RESULTS[-1]["detail"] = f"未安装或不可用（可选后端）：{ego.get('reason')}"
             return
 

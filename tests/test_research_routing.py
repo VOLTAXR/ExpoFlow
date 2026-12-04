@@ -31,6 +31,14 @@ def record(cid: str, name: str, ok: bool, detail: str, evidence: str = "") -> No
     print(f"       {detail}")
 
 
+def skip(cid: str, name: str, detail: str) -> None:
+    """可选依赖缺失时的跳过：既不算通过，也不算项目失败。"""
+    RESULTS.append({"id": cid, "name": name, "status": "skipped",
+                    "detail": detail, "evidence": ""})
+    print(f"[SKIP] {cid} {name}")
+    print(f"       {detail}")
+
+
 # ---------------------------------------------------------------- R01 无 Ego Lite
 
 def r01_without_ego() -> None:
@@ -69,14 +77,19 @@ def r01_without_ego() -> None:
 # ---------------------------------------------------------------- R02 Ego Lite 可用
 
 def r02_ego_available() -> None:
+    """Ego Lite 是可选后端：未安装时跳过，不判失败。
+
+    CI 环境（Linux/macOS/Windows runner）都没有 Ego Lite，
+    把它当成失败会让"可选依赖"变成"必装依赖"，与本项目定位矛盾。
+    """
     backend = R.get_backend("ego_lite")
     if backend is None:
         record("R02", "Ego Lite 可用时调用", False, "后端未注册", "")
         return
     status = backend.probe()
     if not status.available:
-        record("R02", "Ego Lite 可用时调用", False,
-               f"本机未安装或不可用：{status.reason}", "")
+        skip("R02", "Ego Lite 可用时调用",
+             f"本机未安装或不可用（可选后端，跳过）：{status.reason}")
         return
     try:
         res = R.fetch("https://www.stats.gov.cn/", preferred=["ego_lite"],
@@ -264,12 +277,13 @@ def main() -> int:
                    f"{type(exc).__name__}: {exc}",
                    evidence=traceback.format_exc()[-600:])
     passed = sum(1 for r in RESULTS if r["status"] == "pass")
-    failed = len(RESULTS) - passed
+    skipped = sum(1 for r in RESULTS if r["status"] == "skipped")
+    failed = sum(1 for r in RESULTS if r["status"] == "fail")
     print("=" * 70)
-    print(f"通过 {passed} / 失败 {failed}（共 {len(RESULTS)}）")
+    print(f"通过 {passed} / 失败 {failed} / 跳过 {skipped}（共 {len(RESULTS)}）")
     out = ROOT / "tests" / "results_routing.json"
-    P.write_json(out, {"run_at": P.now_iso(), "passed": passed,
-                       "failed": failed, "results": RESULTS})
+    P.write_json(out, {"run_at": P.now_iso(), "passed": passed, "failed": failed,
+                       "skipped": skipped, "results": RESULTS})
     print(f"写入 {out}")
     return 0 if failed == 0 else 1
 
