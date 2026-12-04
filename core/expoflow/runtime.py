@@ -84,8 +84,9 @@ def doctor() -> dict:
 
     checks = []
 
-    def add(name: str, ok: bool, detail: str) -> None:
-        checks.append({"check": name, "ok": ok, "detail": detail})
+    def add(name: str, ok: bool, detail: str, blocking: bool = True) -> None:
+        checks.append({"check": name, "ok": ok, "detail": detail,
+                       "blocking": blocking})
 
     add("工作区根目录", P.ROOT.exists(), str(P.ROOT))
     add("可写", _writable(P.ROOT), str(P.ROOT))
@@ -95,7 +96,8 @@ def doctor() -> dict:
         proj_root.exists() or _writable(proj_root.parent if proj_root.parent.exists() else P.ROOT),
         str(proj_root) + ("" if proj_root.exists() else "（首次使用 new 时自动创建）"))
     add("核心依赖 yaml", deps["core"].get("yaml", False),
-        "PyYAML 未安装时使用内置默认配置（功能不受阻，但无法读取自定义 yaml）")
+        "PyYAML 未安装时使用内置默认配置（功能不受阻，但无法读取自定义 yaml）",
+        blocking=False)
     add("Word 渲染", render_avail.get("docx", False), "python-docx")
     add("Excel 渲染", render_avail.get("xlsx", False), "openpyxl")
     add("PPT 渲染", render_avail.get("pptx", False), "python-pptx")
@@ -112,7 +114,10 @@ def doctor() -> dict:
         "root": str(P.ROOT),
         "mode": caps["mode"],
         "checks": checks,
-        "ok": all(c["ok"] for c in checks),
+        # 只有阻断项（blocking）才影响 ok：可选依赖缺失属降级，不算失败
+        "ok": all(c["ok"] for c in checks if c.get("blocking", True)),
+        "warnings": [c["check"] for c in checks
+                     if not c["ok"] and not c.get("blocking", True)],
         "dependencies": deps,
         "render": render_avail,
         "research": caps,
