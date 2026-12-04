@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.9", "3.11", "3.13"]
+        python: ["3.10", "3.11", "3.13"]
 
     steps:
       - uses: actions/checkout@v4
@@ -76,19 +76,10 @@ jobs:
         run: python tests/test_formula.py
 
       - name: Agent adapter detection (no assertion on installed agents)
-        shell: bash
+        # 不要用 /tmp：Windows runner 上 bash 的 /tmp 与原生 Python 看到的路径不同
         run: |
-          cd core
-          python -m expoflow agents detect > /tmp/agents.json || true
-          python -c "
-          import json
-          d = json.load(open('/tmp/agents.json', encoding='utf-8'))
-          ids = {a['id'] for a in d.get('agents', [])}
-          expected = {'pi','codex','dsh','qoder','agy','workbuddy'}
-          missing = expected - ids
-          assert not missing, f'missing adapters: {missing}'
-          print('all 6 adapters registered OK')
-          "
+          python -m expoflow agents detect > agents.json || true
+          python -c "import json; d=json.load(open('agents.json',encoding='utf-8')); ids={a['id'] for a in d.get('agents',[])}; expected={'pi','codex','dsh','qoder','agy','workbuddy'}; missing=expected-ids; assert not missing, f'missing adapters: {missing}'; print('all 6 adapters registered OK')"
 
   cli:
     name: CLI smoke (${{ matrix.os }})

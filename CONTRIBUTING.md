@@ -33,7 +33,7 @@ python tests/run_acceptance.py
 
 ## 代码约定
 
-- Python 3.9+，核心包不引入新的强依赖
+- Python 3.10+，核心包不引入新的强依赖
 - 核心 `core/expoflow/` 不得导入任何 Agent 专属模块
 - 不硬编码盘符或绝对路径
 - 新增可选依赖必须：缺失时降级而非崩溃，并在 `runtime.py` 的 `OPTIONAL_DEPS` 登记

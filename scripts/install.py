@@ -128,7 +128,7 @@ def ask_multi(prompt: str, options: dict[str, str], preset: list[str] | None = N
 
 def check_python() -> tuple[bool, str]:
     v = sys.version_info
-    ok = v >= (3, 9)
+    ok = v >= (3, 10)
     return ok, f"Python {v.major}.{v.minor}.{v.micro}"
 
 
@@ -353,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
     if ok_py:
         UI.ok(py_info)
     else:
-        UI.err(f"{py_info} —— 需要 3.9+")
+        UI.err(f"{py_info} —— 需要 3.10+")
         return 1
     pm_ok, pm_name = check_pip()
     if not pm_ok:

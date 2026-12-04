@@ -7,7 +7,7 @@ name = "expoflow"
 version = "0.1.0a0"
 description = "Cross-agent robot-expo planning workflow: retrieval routing, data ledger, financial model, Word/Excel/PPT deliverables"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "ExpoFlow contributors" }]
 keywords = ["expo", "workflow", "agent", "market-research", "report-generation"]
@@ -15,6 +15,10 @@ classifiers = [
   "Development Status :: 3 - Alpha",
   "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Operating System :: OS Independent",
   "Topic :: Office/Business",
 ]
