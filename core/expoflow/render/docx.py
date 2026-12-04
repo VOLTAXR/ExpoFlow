@@ -147,7 +147,10 @@ class WordReport:
         r = p.add_run(self.org); _cn_font(r, size=12, color=S.BLACK)
 
         p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        r = p.add_run(core.now_cst().strftime("%Y年%m月")); _cn_font(r, size=11, color=S.GREY)
+        # 不要用 strftime("%Y年%m月")：Windows 上（py<3.13）strftime 会把格式串
+        # 交给 C 库按 locale 编码，非 ASCII 字符直接抛 UnicodeEncodeError。
+        _now = core.now_cst()
+        r = p.add_run(f"{_now.year}年{_now.month:02d}月"); _cn_font(r, size=11, color=S.GREY)
 
         if confidential:
             p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
