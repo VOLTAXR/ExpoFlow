@@ -43,5 +43,23 @@
     "sha256": "7d223a818e09ba09592579ac55cf0801",
     "captured_at": "2026-12-04",
     "note": "公开统计公报正文，仅用于离线解析回归测试；版权归原发布机构"
+  },
+  "杭州": {
+    "file": "杭州-2025.txt",
+    "source_url": "https://tjj.hangzhou.gov.cn/col/col1229279682/art/2026/art_99cf56b3747b44b492375d4b4d4943d3.html",
+    "title": "2025年杭州市国民经济和社会发展统计公报",
+    "chars": 7609,
+    "sha256": "7445d733b652d56e69907b189a055e93",
+    "captured_at": "2026-12-04",
+    "note": "公开统计公报正文，仅用于离线解析回归测试；版权归原发布机构"
+  },
+  "武汉": {
+    "file": "武汉-2025.txt",
+    "source_url": "https://tjj.wuhan.gov.cn/tjfw/tjgb/202604/t20260408_2750693.shtml",
+    "title": "武汉市统计局",
+    "chars": 7648,
+    "sha256": "21af7eb3870a2ba2dcd75ae91aeff093",
+    "captured_at": "2026-12-04",
+    "note": "公开统计公报正文，仅用于离线解析回归测试；版权归原发布机构"
   }
 }

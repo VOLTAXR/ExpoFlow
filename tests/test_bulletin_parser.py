@@ -127,6 +127,11 @@ EXPECT = {
              "hotel_catering_value": 537.23},
     "苏州": {"gdp": 27695.1, "population": 1304.77, "per_capita_gdp": 21.3,
              "retail_sales": 9092.2},
+    # v0.3.0 新增
+    "杭州": {"gdp": 23011.0, "population": 1270.0, "retail_sales": 9499.0,
+             "urban_income": 80017.0},
+    "武汉": {"gdp": 22147.35, "population": 1386.19, "retail_sales": 9013.96,
+             "urban_income": 62530.0},
 }
 
 

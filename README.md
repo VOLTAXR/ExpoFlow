@@ -8,7 +8,7 @@
 
 English | [中文](README.zh-CN.md)
 
-> **This is an Alpha release (v0.2.0-alpha).** The core pipeline is tested and works.
+> **This is an Alpha release (v0.3.0-alpha).** The core pipeline is tested and works.
 > Of six agents, only DSH has been verified end to end. Honestly marked in the matrix below —
 > no blanket "supported" claims.
 
@@ -201,23 +201,60 @@ Built-in data sources (every URL verified by actually fetching it):
 | Shanghai | Shanghai Statistics Bureau, 2025 bulletin | — (municipality) | GDP, population, retail, tourism, exhibition count |
 | Guangzhou | Guangzhou Statistics Bureau, 2025 bulletin | Guangdong | GDP, population, per-capita GDP, retail, hotel/catering retail, tourism |
 | Shenzhen | Shenzhen Statistics Bureau, 2025 bulletin | Guangdong | GDP, population, per-capita GDP, retail, hotel/catering value added |
+| Hangzhou | Hangzhou Statistics Bureau, 2025 bulletin | Zhejiang | GDP, population, per-capita GDP, retail, income, hotel/catering value added |
+| Wuhan | Wuhan Statistics Bureau, 2025 bulletin | Hubei | GDP, population, retail, income |
+| Chengdu | Chengdu Statistics Bureau, 2025 bulletin | Sichuan | ⚠️ not obtainable yet (see below) |
 
 Cities publish different indicators. Anything not published stays **empty and is listed in
 `missing.json`** — no estimation. For example Shanghai's 2025 bulletin does not state
-per-capita GDP, so that indicator is recorded as missing.
+per-capita GDP, and Wuhan's does not either, so those indicators are recorded as missing.
+
+**Chengdu is currently not collectable**: direct requests get HTTP 412 (anti-bot), Ego Lite
+rendering yields only the column shell (the body is injected asynchronously), and the page
+carries no downloadable PDF/DOCX attachment. The system reports the failure reason, records
+all five indicators as missing, and the model stage refuses to fill them with defaults — it
+will not produce a plausible-looking fake report.
 
 Other cities must be registered in `core/expoflow/sources.py`; the collect stage fails
 loudly rather than mixing in another city's data.
 
 ---
 
+## Collection escalation
+
+Collection is not a single HTTP request. For "render shell" sites it escalates on evidence:
+
+```
+1. Direct fetch (zero dependencies)
+2. Judge: >= 1200 effective chars AND >= 2 parseable indicators
+3. Not enough -> Ego Lite dynamic render (short, then longer wait)
+4. Still not enough -> find PDF/DOCX attachments and extract text
+5. Everything fails -> report failure with a per-step reason
+```
+
+Design guarantees:
+
+- **Works without Ego Lite**: step 3 is skipped with a recorded reason; no exception, CI stays green
+- **Works without pypdf**: PDF attachments are marked "pypdf not installed"; other types still work
+- **No fake text from scans**: image-only PDFs have no text layer and are reported as
+  "scanned document, OCR required"
+- **Char count alone is not enough**: navigation shells can be thousands of chars, so the gate
+  also requires parseable indicators
+
+> Measured: the Guangdong provincial bulletin page is exactly this case — 612 chars direct,
+> 375 rendered, and the attachment is a 29-page scan. The chain runs to the end and reports the
+> accurate reason. Getting the data would need OCR, which this project does not pull in.
+
+---
+
 ## Known limitations
 
-- Five cities are built in; others must be added in `core/expoflow/sources.py`, otherwise the
+- Eight cities are built in; others must be added in `core/expoflow/sources.py`, otherwise the
   collect stage fails loudly instead of mixing in another city's data
-- The province fallback is wired for Guangzhou/Shenzhen, but the Guangdong bureau publishes its
-  bulletin as JS/attachment content, so it usually yields nothing parseable — the gap is
-  recorded honestly rather than filled
+- Province fallback is wired, but several provincial bureaus publish bulletins as JS/attachment
+  content, so it usually yields nothing parseable — the gap is recorded honestly
+- Chengdu cannot be collected yet (anti-bot + async body)
+- Scanned bulletins need OCR, which is not built in
 - macOS / Linux are **not verified on real hardware** (path and font fallbacks are implemented)
 - No built-in LLM calls: semantic work is your agent's job, the core does deterministic
   computation and document generation only

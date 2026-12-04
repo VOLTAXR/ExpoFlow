@@ -20,6 +20,7 @@ from . import data as E
 from . import extract as X
 from . import paths as P
 from . import research as R
+from . import collect_strategy as CS
 from . import sources as SRC
 
 
@@ -50,31 +51,61 @@ def collect(project_id: str, sources: list[SRC.Source],
     rdir.mkdir(parents=True, exist_ok=True)
     results: list[dict] = []
 
+    # 离线模式只读本地资料，不需要也不允许走动态渲染/附件下载
+    runtime_mode = mode or R.assess_mode()
+    use_escalation = runtime_mode != "offline"
+
     for s in sources:
-        res = R.fetch(
-            s.url, extract="text", mode=mode, preferred=preferred,
-            timeout_ms=timeout_ms, extra_backend=agent_fetch,
-        )
-        entry = {
-            "source_id": s.id,
-            "name": s.name,
-            "url": s.url,
-            "ok": bool(res.ok),
-            "backend": res.backend,
-            "final_url": res.final_url,
-            "chars": res.chars,
-            "elapsed_ms": res.elapsed_ms,
-            "error": res.error,
-            "attempts": res.attempts,
-            "collected_at": P.now_iso(),
-        }
-        if res.ok and res.text:
+        if use_escalation:
+            esc = CS.fetch_with_escalation(
+                s.url, timeout_ms=timeout_ms,
+                allow_ego=True, allow_attachment=True,
+            )
+            text = esc.text if esc.ok else ""
+            entry = {
+                "source_id": s.id,
+                "name": s.name,
+                "url": s.url,
+                "ok": bool(esc.ok),
+                "backend": esc.backend or "escalation",
+                "final_url": esc.final_url or s.url,
+                "chars": len(text),
+                "elapsed_ms": 0,
+                "error": None if esc.ok else esc.error,
+                "attempts": [a.__dict__ for a in esc.attempts],
+                "attachment_url": esc.attachment_url or None,
+                "metrics_found": sorted(esc.metrics),
+                "collected_at": P.now_iso(),
+            }
+            res_text = text
+        else:
+            res = R.fetch(
+                s.url, extract="text", mode=mode, preferred=preferred,
+                timeout_ms=timeout_ms, extra_backend=agent_fetch,
+            )
+            res_text = res.text
+            entry = {
+                "source_id": s.id,
+                "name": s.name,
+                "url": s.url,
+                "ok": bool(res.ok),
+                "backend": res.backend,
+                "final_url": res.final_url,
+                "chars": res.chars,
+                "elapsed_ms": res.elapsed_ms,
+                "error": res.error,
+                "attempts": res.attempts,
+                "collected_at": P.now_iso(),
+            }
+
+        if entry["ok"] and res_text:
             safe = s.id.replace("/", "_")
-            (rdir / f"{safe}.txt").write_text(res.text, encoding="utf-8", newline="\n")
+            (rdir / f"{safe}.txt").write_text(res_text, encoding="utf-8", newline="\n")
             entry["raw_file"] = f"01-原始数据/{safe}.txt"
         results.append(entry)
-        P.log_event(project_id, "collect", "info" if res.ok else "warn",
-                    f"检索 {s.name}", backend=res.backend, ok=res.ok, chars=res.chars)
+        P.log_event(project_id, "collect", "info" if entry["ok"] else "warn",
+                    f"检索 {s.name}", backend=entry["backend"],
+                    ok=entry["ok"], chars=entry["chars"])
 
     payload = {
         "collected_at": P.now_iso(),

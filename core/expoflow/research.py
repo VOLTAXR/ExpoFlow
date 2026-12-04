@@ -418,10 +418,16 @@ def resolve_backends(preferred: list[str] | None = None,
 def fetch(url: str, *, extract: str = "text", preferred: list[str] | None = None,
           mode: str | None = None, timeout_ms: int | None = None,
           max_retries: int | None = None,
-          extra_backend: Callable[[str, str], FetchResult] | None = None) -> FetchResult:
-    """按路由顺序尝试抓取；失败自动降级，记录每次尝试原因。"""
+          extra_backend: Callable[[str, str], FetchResult] | None = None,
+          backend_kwargs: dict | None = None) -> FetchResult:
+    """按路由顺序尝试抓取；失败自动降级，记录每次尝试原因。
+
+    backend_kwargs 会原样转给后端（例如 Ego Lite 的 wait_ms / space），
+    不支持的参数由各后端自行忽略——这样调用方不必了解具体后端。
+    """
     timeout_ms = timeout_ms or int(P.conf("research.timeout_ms", 45000))
     max_retries = int(P.conf("research.max_retries", 2) if max_retries is None else max_retries)
+    extra = dict(backend_kwargs or {})
 
     candidates = resolve_backends(preferred, mode)
     if extra_backend is not None:
@@ -447,7 +453,15 @@ def fetch(url: str, *, extract: str = "text", preferred: list[str] | None = None
             continue
         for attempt in range(1, max_retries + 1):
             try:
-                res = backend.fetch(url, extract=extract, timeout_ms=timeout_ms)
+                res = backend.fetch(url, extract=extract, timeout_ms=timeout_ms,
+                                    **extra)
+            except TypeError as exc:
+                # 该后端不认识某个可选参数时，退回最小参数集而不是整条失败
+                if extra:
+                    res = backend.fetch(url, extract=extract, timeout_ms=timeout_ms)
+                else:
+                    res = FetchResult(False, bid, url,
+                                      error=f"{type(exc).__name__}: {exc}")
             except Exception as exc:  # noqa: BLE001
                 res = FetchResult(False, bid, url,
                                   error=f"{type(exc).__name__}: {exc}")

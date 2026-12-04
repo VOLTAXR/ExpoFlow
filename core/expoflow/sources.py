@@ -269,23 +269,141 @@ GUANGDONG: list[Source] = [
     ),
 ]
 
+# ---------------------------------------------------------------- v0.3.0 三城
+# 杭州/武汉直连即可拿到公报正文；成都对直连返回 HTTP 412，需走升级链（渲染/附件）。
+
+HANGZHOU: list[Source] = [
+    Source(
+        id="hangzhou-tjj",
+        name="杭州市统计局",
+        url="https://tjj.hangzhou.gov.cn/",
+        kind="official", category="official_statistics", region="杭州市",
+        covers=["gdp", "population", "income", "consumption", "industry"],
+        verified_at="2026-12-04",
+        note="首页实测可访问",
+    ),
+    Source(
+        id="hangzhou-tjj-gongbao-2025",
+        name="杭州市统计局-2025年国民经济和社会发展统计公报",
+        url="https://tjj.hangzhou.gov.cn/col/col1229279682/art/2026/art_99cf56b3747b44b492375d4b4d4943d3.html",
+        kind="official", category="official_statistics", region="杭州市",
+        covers=["gdp", "population", "income", "consumption", "industry"],
+        verified_at="2026-12-04",
+        note="直连可抽取：GDP 23011.00 亿元、常住人口 1270.00 万人、社零 9499.00 亿元、"
+             "居民收入 80017 元、住宿餐饮业增加值",
+    ),
+]
+
+CHENGDU: list[Source] = [
+    Source(
+        id="chengdu-tjj",
+        name="成都市统计局",
+        url="https://cdstats.chengdu.gov.cn/",
+        kind="official", category="official_statistics", region="成都市",
+        covers=["gdp", "population", "income", "consumption", "industry"],
+        verified_at="2026-12-04",
+        note="直连返回 HTTP 412（反爬），需经 Ego Lite 渲染或附件路径访问",
+    ),
+    Source(
+        id="chengdu-tjj-gongbao-2025",
+        name="成都市统计局-2025年国民经济和社会发展统计公报",
+        url="https://cdstats.chengdu.gov.cn/cdstjj/c154795/2026-04/14/content_58dc076a80974f999828b691bfca027f.shtml",
+        kind="official", category="official_statistics", region="成都市",
+        covers=["gdp", "population", "income", "consumption", "industry"],
+        verified_at="2026-12-04",
+        note="直连 412；Ego Lite 渲染后正文仍由前端异步注入，当前仅得栏目壳文本，"
+             "采集会如实记为失败并给出原因，不写入任何推测数据",
+    ),
+]
+
+WUHAN: list[Source] = [
+    Source(
+        id="wuhan-tjj",
+        name="武汉市统计局",
+        url="https://tjj.wuhan.gov.cn/",
+        kind="official", category="official_statistics", region="武汉市",
+        covers=["gdp", "population", "income", "consumption", "industry"],
+        verified_at="2026-12-04",
+        note="首页实测可访问",
+    ),
+    Source(
+        id="wuhan-tjj-gongbao-2025",
+        name="武汉市统计局-2025年国民经济和社会发展统计公报",
+        url="https://tjj.wuhan.gov.cn/tjfw/tjgb/202604/t20260408_2750693.shtml",
+        kind="official", category="official_statistics", region="武汉市",
+        covers=["gdp", "population", "income", "consumption", "industry"],
+        verified_at="2026-12-04",
+        note="直连可抽取：GDP 22147.35 亿元、常住人口 1386.19 万人、社零 9013.96 亿元、"
+             "居民收入 62530 元",
+    ),
+]
+
+# 省级兜底（首页可达；公报正文多由 JS/附件承载，抽取为尽力而为）
+ZHEJIANG: list[Source] = [
+    Source(
+        id="zhejiang-tjj",
+        name="浙江省统计局",
+        url="https://tjj.zj.gov.cn/",
+        kind="official", category="official_statistics", region="浙江省",
+        covers=["gdp", "population", "income", "consumption"],
+        verified_at="2026-12-04",
+        note="省级兜底；首页可访问，公报正文多由 JS/附件承载，抽取为尽力而为",
+        level="province",
+    ),
+]
+
+SICHUAN: list[Source] = [
+    Source(
+        id="sichuan-tjj",
+        name="四川省统计局",
+        url="https://tjj.sc.gov.cn/",
+        kind="official", category="official_statistics", region="四川省",
+        covers=["gdp", "population", "income", "consumption"],
+        verified_at="2026-12-04",
+        note="省级兜底；首页可访问，公报正文多由 JS/附件承载，抽取为尽力而为",
+        level="province",
+    ),
+]
+
+HUBEI: list[Source] = [
+    Source(
+        id="hubei-tjj",
+        name="湖北省统计局",
+        url="https://tjj.hubei.gov.cn/",
+        kind="official", category="official_statistics", region="湖北省",
+        covers=["gdp", "population", "income", "consumption"],
+        verified_at="2026-12-04",
+        note="省级兜底；首页可访问，公报正文多由 JS/附件承载，抽取为尽力而为",
+        level="province",
+    ),
+]
+
 CITY_SOURCES: dict[str, list[Source]] = {
     "北京": BEIJING,
     "上海": SHANGHAI,
     "广州": GUANGZHOU,
     "深圳": SHENZHEN,
     "苏州": SUZHOU,
+    "杭州": HANGZHOU,
+    "成都": CHENGDU,
+    "武汉": WUHAN,
 }
 
 # 城市 → 省级兜底
 PROVINCE_OF: dict[str, list[Source]] = {
     "广州": GUANGDONG,
     "深圳": GUANGDONG,
+    "杭州": ZHEJIANG,
+    "成都": SICHUAN,
+    "武汉": HUBEI,
 }
 
 for _key, _lst in (("beijing", BEIJING), ("shanghai", SHANGHAI),
                    ("guangzhou", GUANGZHOU), ("shenzhen", SHENZHEN),
-                   ("guangdong", GUANGDONG)):
+                   ("guangdong", GUANGDONG), ("hangzhou", HANGZHOU),
+                   ("chengdu", CHENGDU), ("wuhan", WUHAN),
+                   ("zhejiang", ZHEJIANG), ("sichuan", SICHUAN),
+                   ("hubei", HUBEI)):
     REGISTRY[_key] = _lst
 
 

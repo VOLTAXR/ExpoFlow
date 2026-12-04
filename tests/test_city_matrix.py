@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""四城交付物离线回归（v0.2.0）。
+"""多城交付物离线回归（v0.2.0 起，v0.3.0 扩到六城）。
 
-对 北京 / 上海 / 广州 / 深圳 分别用**真实公报夹具**离线跑完整 14 阶段，
+对 北京 / 上海 / 广州 / 深圳 / 杭州 / 武汉 分别用**真实公报夹具**离线跑完整 14 阶段，
 然后逐项检查交付物结构：
 
 - Word：9 张表、无表格超出版心、标题层级正常
@@ -33,6 +33,8 @@ CITIES = [
     ("上海", "SH01"),
     ("广州", "GZ01"),
     ("深圳", "SZ01"),
+    ("杭州", "HZ01"),
+    ("武汉", "WH01"),
 ]
 
 
@@ -280,6 +282,73 @@ def c_fallback() -> None:
         shutil.rmtree(pdir, ignore_errors=True)
 
 
+# ---------------------------------------------------------------- 无数据城市
+
+def c_no_data() -> None:
+    """成都：直连 412、Ego 只得壳、公报为异步注入。
+
+    这类城市**取不到真实数据**。本用例验证系统在这种情况下：
+    1) 采集给出明确失败原因，不写入任何推测数据；
+    2) 测算阶段拒绝用默认值硬凑，明确报"参数缺失"；
+    3) 不会生成看似完整的假交付物。
+
+    这不是"做不到"，是"没有数据就不能编"。
+    """
+    city, seq = "成都", "CD01"
+    pid = f"{city}-无数据回归-{seq}"
+    pdir = P.projects_root() / pid
+    try:
+        shutil.rmtree(pdir, ignore_errors=True)
+        for sub in P.PROJECT_SUBDIRS:
+            (pdir / sub).mkdir(parents=True, exist_ok=True)
+        P.write_json(pdir / "project.json", {
+            "schema": "expoflow.project/1.0", "project_id": pid,
+            "city": city, "mall": "无数据回归", "simulated": True,
+            "created_at": P.now_iso(), "budget": None,
+            "robot_list": [], "model_overrides": {},
+        })
+        E.Ledger(pid)
+        # 模拟"采集全部失败"：collect_log 有尝试但无成功、无原文
+        P.write_json(pdir / "01-原始数据" / "collect_log.json", {
+            "collected_at": P.now_iso(), "mode": "enhanced",
+            "attempted": 2, "succeeded": 0, "backends_used": [],
+            "results": [
+                {"source_id": "chengdu-tjj-gongbao-2025", "name": "成都市统计局公报",
+                 "url": "https://cdstats.chengdu.gov.cn/x", "ok": False,
+                 "backend": "escalation", "final_url": None, "chars": 0,
+                 "error": "direct:HTTP 412；ego_lite:仅栏目壳；attachment:未发现附件",
+                 "attempts": [], "collected_at": P.now_iso()},
+            ],
+        })
+
+        wf = W.Workflow(pid)
+        wf.backoff = 0
+        for st in ("init", "prerequisites"):
+            wf.run_stage(st, force=True)
+        clean = wf.run_stage("clean", force=True)
+        miss = P.read_json(pdir / "01-原始数据" / "missing.json", default={}) or {}
+        ledger_rows = len(E.Ledger(pid).all())
+
+        model = wf.run_stage("financial_model", force=True)
+        model_err = str(model.get("error") or "")
+        refused = (model.get("status") != "done"
+                   and ("缺失" in model_err or "ModelInputError" in model_err))
+
+        ok = (clean.get("status") == "done"
+              and ledger_rows == 0
+              and len(miss.get("missing") or []) >= 3
+              and refused)
+        record("C-ND", "无数据城市：不伪造、不硬凑", ok,
+               f"台账 {ledger_rows} 条（应为 0）；缺失 {len(miss.get('missing') or [])} 项；"
+               f"测算拒绝={refused}（{model_err[:80]}）")
+    except Exception as exc:  # noqa: BLE001
+        import traceback
+        record("C-ND", "无数据城市：不伪造、不硬凑", False,
+               f"{type(exc).__name__}: {exc} / {traceback.format_exc()[-300:]}")
+    finally:
+        shutil.rmtree(pdir, ignore_errors=True)
+
+
 # ---------------------------------------------------------------- 主流程
 
 def run_city(city: str, seq: str) -> None:
@@ -309,7 +378,7 @@ def run_city(city: str, seq: str) -> None:
 
 
 def main() -> int:
-    print("ExpoFlow 四城交付物离线回归")
+    print("ExpoFlow 多城交付物离线回归")
     print("=" * 70)
     if not FIXTURES.exists():
         record("C-00", "夹具存在", False, f"缺少 {FIXTURES}")
@@ -320,6 +389,7 @@ def main() -> int:
                           ignore_errors=True)
 
     c_fallback()
+    c_no_data()
 
     passed = sum(1 for r in RESULTS if r["status"] == "pass")
     failed = len(RESULTS) - passed

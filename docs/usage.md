@@ -313,3 +313,25 @@ python scripts/security_scan.py          # 项目自带的轻量扫描
 
 自带扫描器覆盖 14 类密钥模式、项目数据、`.gitignore`、危险代码、Git 跟踪，
 **但不做熵检测、不扫历史提交**，不能替代 gitleaks。
+
+### 采集升级（v0.3.0）
+
+外层采集不再是一次 HTTP 请求，而是按判据升级：
+
+```
+直连抓取 → 判定(≥1200 字符 且 ≥2 个指标) → Ego Lite 渲染 → PDF/DOCX 附件抽取 → 失败并给出原因链
+```
+
+- 没有 Ego Lite：跳过渲染步骤并记录原因，不抛错
+- 没有 pypdf：PDF 附件标记"未安装 pypdf"，其它类型不受影响
+- 扫描件 PDF：报告"扫描件无文本层，需 OCR"
+- 每次尝试都写进  1-原始数据/collect_log.json 的 ttempts 字段，便于排查
+
+```bash
+# 也可以用 CLI 单测某条链路
+python -c "
+from expoflow import collect_strategy as CS
+r = CS.fetch_with_escalation('<公报URL>')
+print(r.to_dict())
+"
+```
