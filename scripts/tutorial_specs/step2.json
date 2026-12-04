@@ -1,0 +1,19 @@
+{
+  "title": "步骤 3 · 输入展会需求并启动",
+  "blocks": [
+    {"type": "cmd", "text": "python -m expoflow new 苏州 教程演示展 --seq S01", "mark": "1"},
+    {"type": "out", "text": "\"project_id\": \"苏州-教程演示展-S01\"   \"simulated\": true"},
+    {"type": "out", "text": ""},
+    {"type": "cmd", "text": "python -m expoflow auto 苏州-教程演示展-S01", "mark": "2"},
+    {"type": "out", "text": "init              done        prerequisites   done"},
+    {"type": "out", "text": "collect           done        clean           done"},
+    {"type": "out", "text": "cross_validate    done        market_analysis done"},
+    {"type": "out", "text": "competitor_analysis done      audience_analysis done"},
+    {"type": "out", "text": "financial_model   done        planning        done"},
+    {"type": "warn", "text": "human_confirm  failed —— 流程在人工确认处停下（设计如此）", "mark": "3"},
+    {"type": "out", "text": ""},
+    {"type": "cmd", "text": "python -m expoflow approve 苏州-教程演示展-S01 --note \"确认\"", "mark": "4"},
+    {"type": "cmd", "text": "python -m expoflow auto <项目ID> --stages human_confirm,deliver,quality_audit,archive"},
+    {"type": "ok", "text": "14/14 阶段完成，质量审核 result: pass", "mark": "5"}
+  ]
+}

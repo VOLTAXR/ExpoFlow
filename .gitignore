@@ -1,0 +1,93 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# 虚拟环境
+.venv/
+venv/
+env/
+ENV/
+
+# 真实项目数据 —— 绝不进公开仓库
+projects/*
+!projects/.gitkeep
+!projects/README.md
+
+# 本地知识库中的真实项目沉淀
+knowledge/*.json
+knowledge/*.jsonl
+!knowledge/.gitkeep
+!knowledge/README.md
+knowledge/inbox/*
+!knowledge/inbox/.gitkeep
+
+# 运行产物
+logs/
+*.log
+logs/*
+!logs/.gitkeep
+
+# 本地数据库
+database/*.db
+database/*.sqlite
+database/*.sqlite3
+database/*.duckdb
+!database/.gitkeep
+
+# 交付文件（真实项目产物，含商业数据）
+*.docx
+*.xlsx
+*.pptx
+*.pdf
+# 但保留模板
+!templates/**
+
+# 敏感信息
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials/
+*secret*
+*token*
+!docs/security.md
+
+# 本地配置（含绝对路径）
+config/local.yaml
+config/local.json
+config/private/
+
+# 备份与临时
+.baseline-v0-pi/
+.smoke/
+# Pi 时代的旧版实现（仅本地追溯用，不随仓库分发）
+docs/legacy-pi-era/
+*.bak
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 测试临时产物
+tests/results*.json
+tests/results*.md
+!tests/.gitkeep
+
+# WSL / 编辑器
+.wslconfig
+.idea/
+.vscode/
+*.code-workspace
+
+# Pi 运行时（本地探索产物，不随仓库分发）
+.pi/prompts/private/

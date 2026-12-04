@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://expoflow.local/schemas/project.schema.json",
+  "title": "ExpoFlow 项目元信息",
+  "description": "projects/<id>/project.json 的契约。项目之间数据隔离，靠该文件标识归属。",
+  "type": "object",
+  "required": ["schema", "project_id", "city", "mall", "created_at", "simulated"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "type": "string", "const": "expoflow.project/1.0" },
+    "project_id": {
+      "type": "string",
+      "pattern": "^.+$",
+      "description": "城市-商场-编号，目录名必须与之一致"
+    },
+    "city": { "type": "string", "minLength": 1 },
+    "mall": { "type": "string", "minLength": 1 },
+    "created_at": { "type": "string" },
+    "updated_at": { "type": "string" },
+    "simulated": {
+      "type": "boolean",
+      "description": "true 表示模拟测试项目，交付文件必须带模拟标记"
+    },
+    "status": { "type": ["string", "null"] },
+    "note": { "type": ["string", "null"] },
+    "budget": {
+      "type": ["number", "null"],
+      "description": "实际预算（人工确认项）。null 表示未确认"
+    },
+    "robot_list": {
+      "type": "array",
+      "description": "实际可用机器人设备清单（人工确认项）。空数组表示未提供",
+      "items": { "type": "string" }
+    },
+    "model_overrides": {
+      "type": "object",
+      "description": "覆盖默认测算参数，键名对应 model.DEFAULT_PARAMS",
+      "additionalProperties": { "type": ["number", "string", "null"] }
+    }
+  }
+}

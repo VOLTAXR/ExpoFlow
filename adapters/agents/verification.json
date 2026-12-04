@@ -1,0 +1,25 @@
+{
+  "schema": "expoflow.agent-verification/1.0",
+  "note": "只有在这里登记且带证据的 Agent 才会显示 verified。未登记的默认 adapted，不虚报。",
+  "verified": {
+    "dsh": {
+      "status": "verified",
+      "agent": "DSH (DeepSeek Harness)",
+      "verified_at": "2026-12-04",
+      "verified_by": "独立验收（DSH 内原生执行，非 Pi 代理）",
+      "environment": "Windows 11 26200 / Python 3.13.15 / DSH desktop profile",
+      "scope": [
+        "Skills 加载（DSH 会话内实时识别 12 个 Skill）",
+        "项目初始化",
+        "14 阶段工作流真实跑通（无 stub）",
+        "数据采集（Ego Lite 真实抓取 9 个源，9/9 成功）",
+        "数据分析（清洗/交叉验证/市场分析）",
+        "商业测算（三情景 + 敏感性）",
+        "报告生成（Word/Excel/PPT，实际渲染检查）",
+        "中断恢复（真实 kill 进程后 resume 成功）",
+        "项目归档（知识库条目生成）"
+      ],
+      "evidence": "docs/verification-report.md"
+    }
+  }
+}

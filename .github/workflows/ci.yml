@@ -1,0 +1,152 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONIOENCODING: utf-8
+  PYTHONUTF8: "1"
+  EXPOFLOW_WRITE_GUARD: "1"
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }} / py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.9", "3.11", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install core + optional deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyyaml python-docx openpyxl python-pptx pypdf
+
+      - name: Verify core imports (no agent dependency)
+        shell: bash
+        run: |
+          cd core
+          python -c "
+          import expoflow as ef
+          print('version', ef.version())
+          print('root', ef.paths.ROOT)
+          mods = ['paths','research','data','model','extract','sources','style','formula','pipeline','runtime','workflow','stages','deliver','audit']
+          for m in mods:
+              getattr(ef, m)
+          print('all core modules import OK')
+          "
+
+      - name: Core engine end-to-end test
+        run: python tests/test_core_engine.py
+
+      - name: Research routing and fallback test
+        run: python tests/test_research_routing.py
+
+      - name: Skill spec validation
+        run: python tests/validate_skills.py
+
+      - name: Schema validation
+        run: python tests/validate_schemas.py
+
+      - name: Excel formula evaluator test
+        run: python tests/test_formula.py
+
+      - name: Agent adapter detection (no assertion on installed agents)
+        shell: bash
+        run: |
+          cd core
+          python -m expoflow agents detect > /tmp/agents.json || true
+          python -c "
+          import json
+          d = json.load(open('/tmp/agents.json', encoding='utf-8'))
+          ids = {a['id'] for a in d.get('agents', [])}
+          expected = {'pi','codex','dsh','qoder','agy','workbuddy'}
+          missing = expected - ids
+          assert not missing, f'missing adapters: {missing}'
+          print('all 6 adapters registered OK')
+          "
+
+  cli:
+    name: CLI smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pyyaml
+      - name: doctor
+        shell: bash
+        run: |
+          cd core
+          python -m expoflow doctor || true
+          python -m expoflow --help
+      - name: create and inspect a project
+        shell: bash
+        run: |
+          cd core
+          python -m expoflow new TestCity TestMall --seq T99
+          python -m expoflow list
+          python -m expoflow status TestCity-TestMall-T99
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check for committed real project data
+        shell: bash
+        run: |
+          set -e
+          if git ls-files | grep -E '^projects/' | grep -v -E '(README|\.gitkeep)'; then
+            echo "::error::projects/ must not contain committed project data"
+            exit 1
+          fi
+          if git ls-files | grep -E '\.(env|pem|key|p12)$' | grep -v '.env.example'; then
+            echo "::error::credential files must not be committed"
+            exit 1
+          fi
+          echo "no project data or credentials committed"
+
+  lint:
+    name: Lightweight lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pyflakes
+      - name: Check syntax and undefined names
+        run: |
+          python -m pyflakes core/expoflow/ scripts/install.py tests/ || true
+          echo "pyflakes completed (advisory)"
+      - name: Compile all Python files
+        run: |
+          python -m compileall -q core scripts tests
+          echo "all files compile"

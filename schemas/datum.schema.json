@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-expo.local/schemas/datum.schema.json",
+  "title": "AI-Expo 数据条目",
+  "description": "每条采集数据必须完整记录来源与口径，缺失字段留 null，禁止自动填充。",
+  "type": "object",
+  "required": [
+    "data_id", "metric", "value", "unit", "region", "period",
+    "source_name", "source_url", "publish_date", "collected_at",
+    "caliber", "category", "verify_status"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "data_id": {
+      "type": "string",
+      "pattern": "^D[0-9]{6}$",
+      "description": "数据编号，D + 6 位序号，项目内唯一"
+    },
+    "metric": { "type": "string", "minLength": 1, "description": "指标名称" },
+    "value": {
+      "type": ["number", "string", "null"],
+      "description": "指标数值；缺失必须为 null，禁止填 0 或估算值"
+    },
+    "unit": { "type": ["string", "null"], "description": "计量单位，如 万人、亿元、元/人、次/日" },
+    "region": { "type": "string", "description": "统计地区，如 苏州市、苏州工业园区" },
+    "period": { "type": ["string", "null"], "description": "统计周期，如 2024年、2025Q3、2024年末" },
+    "source_name": { "type": "string", "description": "原始来源机构或平台名" },
+    "source_url": { "type": "string", "format": "uri", "description": "原始链接" },
+    "publish_date": {
+      "type": ["string", "null"],
+      "pattern": "^$|^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$",
+      "description": "来源发布日期 YYYY / YYYY-MM / YYYY-MM-DD；未知为 null"
+    },
+    "collected_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "采集日期"
+    },
+    "caliber": {
+      "type": ["string", "null"],
+      "description": "统计口径说明，如 常住人口/户籍人口、社会消费品零售总额含/不含批发"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "official_statistics",
+        "enterprise_disclosure",
+        "third_party_research",
+        "user_provided",
+        "model_estimate",
+        "unverified"
+      ]
+    },
+    "verify_status": {
+      "type": "string",
+      "enum": ["unverified", "single_source", "cross_verified", "official_confirmed", "conflicted"]
+    },
+    "cross_check": {
+      "type": "array",
+      "description": "交叉验证的同指标其它来源",
+      "items": {
+        "type": "object",
+        "required": ["source_name", "source_url"],
+        "additionalProperties": false,
+        "properties": {
+          "source_name": { "type": "string" },
+          "source_url": { "type": "string", "format": "uri" },
+          "value": { "type": ["number", "string", "null"] },
+          "publish_date": { "type": ["string", "null"] },
+          "delta_pct": { "type": ["number", "null"] }
+        }
+      }
+    },
+    "notes": { "type": ["string", "null"] },
+    "excerpt": {
+      "type": ["string", "null"],
+      "maxLength": 500,
+      "description": "来源原文摘录，用于追溯"
+    },
+    "content_hash": {
+      "type": ["string", "null"],
+      "description": "去重用内容指纹 sha256 前 16 位"
+    },
+    "freshness": {
+      "type": ["string", "null"],
+      "enum": [null, "fresh", "aging", "stale", "unknown"]
+    }
+  }
+}

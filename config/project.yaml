@@ -1,0 +1,126 @@
+# AI-Expo 全局配置
+# 所有路径均为 Windows 形式；WSL 侧通过 /mnt/d 访问。
+version: "1.0"
+updated_at: "2026-12-04"
+
+paths:
+  root_windows: "D:/AI-Expo"
+  root_wsl: "/mnt/d/AI-Expo"
+  projects: "D:/AI-Expo/projects"
+  knowledge: "D:/AI-Expo/knowledge"
+  database: "D:/AI-Expo/database"
+  logs: "D:/AI-Expo/logs"
+  scripts: "D:/AI-Expo/scripts"
+  templates: "D:/AI-Expo/templates"
+  python: "D:/AI-Expo/.venv/Scripts/python.exe"
+
+runtime:
+  python_version: "3.13.15"
+  python_source: "D:/AgentWorkspace/Windows/Runtime/python/python.exe"
+  venv: "D:/AI-Expo/.venv"
+  node_version: "24.21.0"
+  powershell: "D:/AgentWorkspace/Windows/Runtime/powershell/pwsh.exe"
+
+# Ego Lite 接入
+ego:
+  cli: "ego-browser"
+  version_min: "0.6.4"
+  entry_mode: "mjs-file"   # PowerShell 无 heredoc，必须走 .mjs 文件
+  script_dir: "D:/AI-Expo/scripts/collect"
+  task_space_prefix: "ai-expo"
+  default_timeout_ms: 45000
+  max_pages: 2
+  # 速率与礼貌抓取
+  min_interval_ms: 2500
+  max_concurrent: 2
+  respect_robots: true
+  allowed_schemes: ["https"]
+
+# 数据分类（强制枚举，不得自创）
+data_class:
+  - id: official_statistics
+    label: 官方统计
+    trust: 0.95
+  - id: enterprise_disclosure
+    label: 企业公开披露
+    trust: 0.85
+  - id: third_party_research
+    label: 第三方研究
+    trust: 0.65
+  - id: user_provided
+    label: 用户提供
+    trust: 0.60
+  - id: model_estimate
+    label: 模型预测
+    trust: 0.30
+  - id: unverified
+    label: 未验证信息
+    trust: 0.10
+
+# 验证状态
+verify_status:
+  - unverified
+  - single_source
+  - cross_verified
+  - official_confirmed
+  - conflicted
+
+# 时效规则（超过则标记过期，不得自动当作当前数据）
+freshness:
+  population_months: 24
+  gdp_months: 15
+  income_months: 15
+  consumption_months: 15
+  mall_operation_months: 12
+  event_case_months: 30
+  robot_product_months: 12
+  default_months: 18
+
+scenarios:
+  conservative: {label: 保守, factor_attendance: 0.75, factor_conversion: 0.80}
+  base:         {label: 基准, factor_attendance: 1.00, factor_conversion: 1.00}
+  optimistic:   {label: 乐观, factor_attendance: 1.20, factor_conversion: 1.15}
+
+workflow:
+  stages:
+    - init
+    - prerequisites
+    - collect
+    - clean
+    - cross_validate
+    - market_analysis
+    - competitor_analysis
+    - audience_analysis
+    - financial_model
+    - planning
+    - human_confirm
+    - deliver
+    - quality_audit
+    - archive
+  parallel_allowed:
+    - [collect]
+    - [market_analysis, competitor_analysis, audience_analysis]
+  human_gate_stages:
+    - human_confirm
+  max_retry: 3
+  retry_backoff_seconds: 2
+
+# 人工确认强制项（自动流程遇到即停）
+human_required:
+  - 实际项目预算
+  - 商场内部经营数据
+  - 机器人设备清单
+  - 最终商业模式
+  - 最终展会策划方向
+  - 对外正式交付
+  - 付费服务采购
+  - 敏感配置修改
+
+branding:
+  primary: "#FFFFFF"
+  secondary: "#111111"
+  accent: "#1F4E79"
+  risk: "#C00000"
+  font_cn: "Microsoft YaHei"
+  font_en: "Arial"
+  palette_order: ["#1F4E79", "#2E75B6", "#8FAADC", "#BFBFBF", "#595959"]

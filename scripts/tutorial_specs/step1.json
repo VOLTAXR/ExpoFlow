@@ -1,0 +1,15 @@
+{
+  "title": "步骤 1-2 · 安装 Skill 并确认环境",
+  "blocks": [
+    {"type": "cmd", "text": "python scripts/install.py --yes", "mark": "1"},
+    {"type": "ok", "text": "检测到 6 款 Agent，12 个 Skill 安装完成", "mark": "2"},
+    {"type": "out", "text": ""},
+    {"type": "cmd", "text": "python -m expoflow doctor", "mark": "3"},
+    {"type": "out", "text": "\"expoflow_version\": \"0.1.0a0\""},
+    {"type": "out", "text": "Word 渲染   python-docx    ok: true"},
+    {"type": "out", "text": "Excel 渲染  openpyxl      ok: true"},
+    {"type": "out", "text": "PPT 渲染    python-pptx   ok: true"},
+    {"type": "out", "text": "检索后端    模式=enhanced  ok: true"},
+    {"type": "ok", "text": "环境自检通过，可以开始", "mark": "4"}
+  ]
+}

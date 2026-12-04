@@ -1,0 +1,89 @@
+# ExpoFlow 工作区配置示例
+# 复制为 config/expoflow.yaml 后按需修改。
+# 所有项都有内置默认值，不配置也能运行。
+
+version: "1.0"
+
+# ---------------------------------------------------------------- 检索
+research:
+  # 后端优先级（从高到低）。留空使用内置默认。
+  # 可选值：user_specified, agent_native, ego_lite, search_mcp,
+  #         playwright, web_fetch, crawl4ai, firecrawl, local_files
+  priority:
+    - user_specified
+    - agent_native
+    - ego_lite
+    - search_mcp
+    - web_fetch
+    - local_files
+
+  # 礼貌抓取
+  min_interval_ms: 2500
+  max_concurrent: 2
+  timeout_ms: 45000
+  max_retries: 2
+  respect_robots: true
+
+  # Ego Lite（可选增强，不装也能跑）
+  ego_lite:
+    enabled: true
+    # cli: /path/to/ego-browser   # 留空自动探测
+
+  # 你自己的搜索 MCP（可选，不强制付费）
+  search_mcp:
+    enabled: false
+    # command: ["npx", "-y", "@your/search-mcp"]
+    # tool: "search"
+    # timeout_seconds: 60
+    # env:
+    #   YOUR_API_KEY: "${YOUR_API_KEY}"
+
+  # Playwright（可选，复用本机浏览器）
+  playwright:
+    enabled: true
+    channel: chrome      # chrome / msedge；留空用自带 chromium
+    headless: true
+    wait_ms: 900
+
+# ---------------------------------------------------------------- 数据
+# 分类信任权重（用于冲突判定时的优先级参考）
+data_class:
+  - {id: official_statistics,    label: 官方统计,     trust: 0.95}
+  - {id: enterprise_disclosure,  label: 企业公开披露, trust: 0.85}
+  - {id: third_party_research,   label: 第三方研究,   trust: 0.65}
+  - {id: user_provided,          label: 用户提供,     trust: 0.60}
+  - {id: model_estimate,         label: 模型预测,     trust: 0.30}
+  - {id: unverified,             label: 未验证信息,   trust: 0.10}
+
+# 时效阈值（月）。超过 1.5 倍判为 stale
+freshness:
+  population_months: 24
+  gdp_months: 15
+  income_months: 15
+  consumption_months: 15
+  mall_operation_months: 12
+  event_case_months: 30
+  robot_product_months: 12
+  default_months: 18
+
+# ---------------------------------------------------------------- 测算
+scenarios:
+  conservative: {label: 保守, factor_attendance: 0.75, factor_conversion: 0.80}
+  base:         {label: 基准, factor_attendance: 1.00, factor_conversion: 1.00}
+  optimistic:   {label: 乐观, factor_attendance: 1.20, factor_conversion: 1.15}
+
+# ---------------------------------------------------------------- 工作流
+workflow:
+  max_retry: 3
+  retry_backoff_seconds: 2
+  human_gate_stages: [human_confirm]
+
+# ---------------------------------------------------------------- 排版
+branding:
+  primary: "#FFFFFF"
+  secondary: "#111111"
+  accent: "#1F4E79"
+  risk: "#C00000"
+  # font_cn: Microsoft YaHei    # 留空按平台自动选择
+  font_en: "Arial"
+  palette_order: ["#1F4E79", "#2E75B6", "#8FAADC", "#BFBFBF", "#595959"]

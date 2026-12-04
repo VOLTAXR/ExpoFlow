@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://expoflow.local/schemas/status.schema.json",
+  "title": "ExpoFlow 项目状态",
+  "description": "projects/<id>/status.json 的契约。断点续跑依赖该文件。",
+  "type": "object",
+  "required": ["schema", "project_id", "stages", "human_gate"],
+  "additionalProperties": true,
+  "properties": {
+    "schema": { "type": "string", "const": "expoflow.status/1.0" },
+    "project_id": { "type": "string", "minLength": 1 },
+    "created_at": { "type": "string" },
+    "updated_at": { "type": "string" },
+    "current": { "type": ["string", "null"] },
+    "stages": {
+      "type": "object",
+      "description": "阶段名 → 状态节点",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["status"],
+        "additionalProperties": true,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["pending", "running", "done", "failed", "blocked", "skipped"]
+          },
+          "attempts": { "type": "integer", "minimum": 0 },
+          "started_at": { "type": ["string", "null"] },
+          "finished_at": { "type": ["string", "null"] },
+          "updated_at": { "type": ["string", "null"] },
+          "error": { "type": ["string", "null"] },
+          "output": { "type": ["object", "null"] },
+          "unmet": { "type": ["array", "null"], "items": { "type": "string" } },
+          "reason": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "human_gate": {
+      "type": "object",
+      "required": ["approved"],
+      "additionalProperties": true,
+      "properties": {
+        "approved": { "type": "boolean" },
+        "approved_at": { "type": ["string", "null"] },
+        "by": { "type": ["string", "null"] },
+        "note": { "type": ["string", "null"] }
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ts": { "type": "string" },
+          "stage": { "type": "string" },
+          "status": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "title": "步骤 4 · 查看成果",
+  "blocks": [
+    {"type": "text", "text": "projects/苏州-教程演示展-S01/07-交付文件/", "mark": "1"},
+    {"type": "out", "text": "苏州教程演示展机器人展会市场调研与分析报告.docx   44.7 KB", "mark": "2"},
+    {"type": "out", "text": "苏州教程演示展机器人展会商业测算模型.xlsx       16.3 KB", "mark": "3"},
+    {"type": "out", "text": "苏州教程演示展机器人展会策划方案.pptx           63.1 KB", "mark": "4"},
+    {"type": "out", "text": "deliver_manifest.json"},
+    {"type": "out", "text": ""},
+    {"type": "ok", "text": "质量审核 9 项全部通过（result: pass）"},
+    {"type": "ok", "text": "数据台账 16 条，每条带 http(s) 原始链接"},
+    {"type": "ok", "text": "Excel 66 个真实公式，改参数即自动重算"}
+  ]
+}

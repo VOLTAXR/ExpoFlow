@@ -1,0 +1,184 @@
+# ExpoFlow 工作流定义：机器人展会策划
+# 该文件描述阶段顺序、依赖与闸门；核心引擎从 config 读取同类结构。
+# 供文档与外部工具理解流程之用。
+
+schema: expoflow.workflow/1.0
+id: robot-expo
+name: 机器人展会策划
+version: "1.0.0"
+description: >
+  从城市与商场调研到展会策划方案的完整工作流。
+  14 个阶段，含人工确认闸门与九项质量审核。
+
+# ---------------------------------------------------------------- 阶段
+stages:
+  - id: init
+    label: 初始化项目
+    depends_on: []
+    output: "00-项目需求/brief.json"
+    skippable: false
+    description: 建立目录结构、project.json、status.json、sources.json
+
+  - id: prerequisites
+    label: 检查必要资料
+    depends_on: [init]
+    output: "00-项目需求/prerequisites.json"
+    skippable: false
+    hard_inputs: [城市名称, 商场名称]
+    soft_inputs: [实际预算, 机器人设备清单]
+    description: 硬性资料缺失则阻断；软性缺失记录并以显式假设继续
+
+  - id: collect
+    label: 数据采集
+    depends_on: [prerequisites]
+    output: "01-原始数据/collect_log.json"
+    skippable: false
+    parallel: false
+    description: 经检索路由抓取登记的数据源，原文落盘并记录每次尝试
+
+  - id: clean
+    label: 数据清洗
+    depends_on: [collect]
+    output: "01-原始数据/missing.json"
+    skippable: false
+    description: 抽取指标、去重、判时效、入库、显式记录缺失
+
+  - id: cross_validate
+    label: 数据交叉验证
+    depends_on: [clean]
+    output: "02-市场调研/cross_validate.json"
+    skippable: false
+    params:
+      tolerance_pct: 5.0
+    description: 多来源比对，差异超阈值标记 conflicted，不取平均
+
+  - id: market_analysis
+    label: 市场分析
+    depends_on: [cross_validate]
+    output: "02-市场调研/market_analysis.json"
+    skippable: false
+    parallel_group: analysis
+    description: 基于已登记数据的结构化归纳，缺失指标不推断
+
+  - id: competitor_analysis
+    label: 竞品分析
+    depends_on: [cross_validate]
+    output: "03-竞品分析/competitors.json"
+    skippable: false
+    parallel_group: analysis
+    description: 无真实证据时保持 pending_evidence，不生成虚构案例
+
+  - id: audience_analysis
+    label: 用户分析
+    depends_on: [cross_validate]
+    output: "04-用户分析/audience.json"
+    skippable: false
+    parallel_group: analysis
+    description: 六类客群画像，严格区分 surveyed 与 inferred
+
+  - id: financial_model
+    label: 数据测算
+    depends_on: [market_analysis]
+    output: "05-数据测算/model.json"
+    skippable: false
+    params:
+      scenarios: [conservative, base, optimistic]
+      sensitivity_deltas: [-0.2, -0.1, 0.0, 0.1, 0.2]
+    description: Python 计算三情景与敏感性；缺失硬输入直接报错
+
+  - id: planning
+    label: 展会策划
+    depends_on: [financial_model, audience_analysis, competitor_analysis]
+    output: "06-展会策划/plan.json"
+    skippable: false
+    constraints:
+      - 无设备清单时不得指定机器人型号
+      - 展区承载量必须与测算模型一致
+    description: 定位、主题、亮点、展区、动线、亲子、科普、传播、风险
+
+  - id: human_confirm
+    label: 人工确认
+    depends_on: [planning]
+    output: "06-展会策划/human_gate.json"
+    skippable: false
+    gate: true
+    confirm_items:
+      - 最终展会策划方向
+      - 实际项目预算
+      - 实际可用机器人设备清单
+      - 最终商业模式
+    description: 硬闸门。未通过时 deliver 被拒绝
+
+  - id: deliver
+    label: 生成交付文件
+    depends_on: [human_confirm]
+    output: "07-交付文件/deliver_manifest.json"
+    skippable: false
+    requires_gate: human_confirm
+    formats: [docx, xlsx, pptx]
+    description: Word 报告 + Excel 模型 + PPT 方案
+
+  - id: quality_audit
+    label: 质量审核
+    depends_on: [deliver]
+    output: "08-质量审核/audit_report.json"
+    skippable: false
+    requires_gate: human_confirm
+    checks:
+      - 数据真实性
+      - 来源可追溯性
+      - 数据时效性
+      - 统计口径一致性
+      - 计算准确性
+      - 逻辑完整性
+      - 策划可行性
+      - 文件完整性
+      - 文档排版质量
+    blocking_checks:
+      - 数据真实性
+      - 来源可追溯性
+      - 数据时效性
+      - 计算准确性
+      - 逻辑完整性
+      - 策划可行性
+      - 文件完整性
+    description: 含独立复算；不通过时给出返修阶段，禁止归档
+
+  - id: archive
+    label: 项目归档
+    depends_on: [quality_audit]
+    output: "09-项目复盘/review.json"
+    skippable: false
+    requires_gate: human_confirm
+    constraints:
+      - 质量审核必须 pass
+      - 预测值不得作为实际数据
+    description: 沉淀经验到知识库，保留来源项目
+
+# ---------------------------------------------------------------- 全局约束
+constraints:
+  parallel_allowed:
+    - [market_analysis, competitor_analysis, audience_analysis]
+  max_retry: 3
+  retry_backoff_seconds: 2
+  non_skippable:
+    - init
+    - prerequisites
+    - collect
+    - clean
+    - financial_model
+    - planning
+    - human_confirm
+    - deliver
+    - quality_audit
+
+# ---------------------------------------------------------------- 人工确认项
+human_required:
+  - 实际项目预算
+  - 商场内部经营数据
+  - 机器人设备清单
+  - 最终商业模式
+  - 最终展会策划方向
+  - 对外正式交付
+  - 付费服务采购
+  - 敏感配置修改
