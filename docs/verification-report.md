@@ -20,6 +20,12 @@
 | 失败 | 0 |
 | 手动/端到端专项验证 | 24 项（见第三至七节） |
 | DSH 兼容状态 | `verified`（端到端实测通过） |
+| CI（GitHub Actions） | **14/14 任务通过**（3 平台 × 3 Python + CLI + 安全 + lint） |
+| 发布 | `v0.1.0-alpha`（prerelease） |
+
+> 在 CI 上跑（无 Ego Lite、无本地 projects/）时，`R02`、`E2E-03`、`E2E-05`、`E2E-06`
+> 会记为 **skip** 而不是 pass：它们是可选依赖或需要本地样本的用例。
+> 本地全量（有网 + 有项目数据）是 47/47；CI 模式是 45 通过 / 2 跳过。
 
 自动化套件（`python tests/run_all.py`）：
 
@@ -70,6 +76,8 @@
 | P1-09 | Excel 三情景"盈亏平衡付费人次"完全相同，且与 Python 引擎不一致 | Excel 6378.8/6378.8/6378.8 vs Python 6052.1/6378.8/6563.6 | 公式补入情景付费系数 `pay_rate*factor` |
 | P1-10 | `install.py --home <自定义路径>` 安装后自检必失败：`[WinError 267] 目录名称无效` | 自检把 `cwd` 指向 `home/core`，而自定义工作区没有 Python 包 | 自检 `cwd` 改为仓库 `core`，用 `EXPOFLOW_HOME` 传工作区；并预先创建工作区骨架 |
 | P1-11 | `doctor` 在全新工作区报"项目目录"不通过（目录首次 `new` 才创建） | `--home` 新目录实测 | 改为"父目录可写即通过"，并提示首次使用自动创建 |
+| P1-12 | Windows + Python 3.10/3.11 上 `strftime("%Y年%m月")` 抛 `UnicodeEncodeError`，`deliver` 整体失败 | CI windows-latest/py3.10、py3.11 实测 | 改为 f-string 拼接年月，去掉 strftime 的 locale 依赖 |
+| P1-13 | `doctor` 把可选 PyYAML 当阻断项，按 README 装完（`.[office]` 不含 PyYAML）自检就报错、退出码 1 | CI 与全新 venv 实测 | 该检查标 `blocking=false`，只进 `warnings` |
 
 ### P2（普通体验问题，已修复）
 
@@ -200,7 +208,43 @@
 
 ---
 
-## 八、未执行 / 未能验证
+## 八、GitHub 发布与 CI 结果
+
+| 项目 | 结果 |
+|---|---|
+| 仓库 | https://github.com/VOLTAXR/ExpoFlow |
+| 默认分支 | `main` |
+| 发布版本 | `v0.1.0-alpha`（prerelease） |
+| Release | https://github.com/VOLTAXR/ExpoFlow/releases/tag/v0.1.0-alpha |
+| 首个提交 | `80bca71` |
+| 发布提交 | `5184b1f` |
+| CI 结论 | **成功** —— 14/14 任务通过 |
+
+CI 任务矩阵（全部 success）：
+
+| 任务 | 平台 / 版本 |
+|---|---|
+| Test | ubuntu / windows / macOS × Python 3.10、3.11、3.13（9 个） |
+| CLI smoke | ubuntu / windows / macOS（3 个） |
+| Secret scan | gitleaks-action |
+| Lightweight lint | pyflakes + compileall |
+
+### CI 过程本身暴露的 5 个真实缺陷（均已修复）
+
+1. `R02` 把"未安装 Ego Lite"判成失败 —— 把可选依赖当成了必装依赖
+2. CI 没安装本包，`python -m expoflow` 在 runner 上不存在
+3. Windows runner 上 `/tmp/agents.json` 与原生 Python 看到的路径不一致
+4. Python 3.9 已不在 ubuntu-26.04 / macOS runner 提供；
+   同时 Windows + Python 3.10/3.11 上 `strftime("%Y年%m月")` 抛
+   `UnicodeEncodeError`（已改为 f-string 拼接）
+5. `cli` job 写了 `${{ matrix.os }}` 却没定义 matrix —— 该 job 从未被创建，
+   导致"11 个 job 全绿但 run 判为失败"
+
+> 这些都不是本地能凭空想到的问题，是实际跑 CI 才暴露的。
+
+---
+
+## 九、未执行 / 未能验证
 
 1. **macOS / Linux 实机运行** —— 未执行（CI 会跑，但本次没有远端 CI 结果）
 2. **Microsoft Office / LibreOffice 打开重算** —— 未执行（本机均未安装）；Excel 公式用项目自建求值器 + 独立复算验证
@@ -210,7 +254,7 @@
 
 ---
 
-## 九、复现命令
+## 十、复现命令
 
 ```bash
 # 全量回归（47 项）
