@@ -238,16 +238,34 @@ FRESHNESS_KEY = {
 
 
 def extract_city_metrics(text: str) -> list[Extracted]:
+    """从统计公报正文抽取城市指标。
+
+    v0.2.0 起委托给 `expoflow.bulletin` 的通用分段解析器：
+    先按「一、综合」这类章节标题切分，再在对应章节内做容错抽取。
+    这样同一套规则可以覆盖北京/上海/广州/深圳/苏州等不同措辞，
+    而不是为每个城市写一份正则。
+    """
+    from . import bulletin as B
+
     out: list[Extracted] = []
-    seen: set[str] = set()
-    for fn in CITY_EXTRACTORS:
-        try:
-            item = fn(text)
-        except Exception:  # noqa: BLE001 - 单条抽取失败不影响整体
-            item = None
-        if item and item.value is not None and item.metric_key not in seen:
-            seen.add(item.metric_key)
-            out.append(item)
+    try:
+        hits = B.parse_metrics(text)
+    except Exception:  # noqa: BLE001 - 解析器异常不应让整条链路崩
+        return out
+    period = _period(text)
+    for spec in B.METRICS:
+        hit = hits.get(spec.key)
+        if hit is None or hit.value is None:
+            continue
+        out.append(Extracted(
+            metric_key=hit.key,
+            metric=hit.label,
+            value=hit.value,
+            unit=hit.unit,
+            period=period,
+            caliber=hit.caliber,
+            excerpt=hit.excerpt,
+        ))
     return out
 
 

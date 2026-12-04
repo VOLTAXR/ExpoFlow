@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "expoflow"
-version = "0.1.0a0"
+version = "0.2.0a0"
 description = "Cross-agent robot-expo planning workflow: retrieval routing, data ledger, financial model, Word/Excel/PPT deliverables"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -133,7 +133,59 @@ expoflow collect <项目> --mode offline
 
 ---
 
-## 5. 商业模式参数
+## 5. 数据源与城市支持（v0.2.0）
+
+内置数据源，URL 均经实际访问验证：
+
+| 城市 | 数据源 ID | 层级 | 说明 |
+|---|---|---|---|
+| 苏州 | `suzhou-tjj-gongbao-2025` | city | 2025 年统计公报正文 |
+| 北京 | `beijing-tjj-gongbao-2025` | city | 2025 年公报；未披露住宿餐饮增加值与全市旅游总量 |
+| 上海 | `shanghai-tjj-gongbao-2025` | city | 2025 年公报；未直接披露人均地区生产总值 |
+| 广州 | `guangzhou-tjj-gongbao-2025` | city | 2025 年公报；人均 GDP 以「元」计，解析器会换算为万元 |
+| 深圳 | `shenzhen-tjj-gongbao-2025` | city | 2025 年公报 |
+| 广东省 | `guangdong-tjj` | province | 广州/深圳的省级兜底；公报正文由 JS/附件承载，当前常无可解析指标 |
+| 全国 | `stats-gov-national` | national | 国家级基线 |
+
+### 采集链与回退
+
+```
+市级源 → 省级源（如有）→ 国家级源
+```
+
+- 回退数据入库时 `metric` 会带地区前缀（如「广东省地区生产总值」），`region` 记为上级地区，
+  `notes` 明确写明「非本市市级披露值，不得作为市级事实引用」。
+- **分析、测算、人群分析只取本级数据**，避免省级 GDP 被当成市级 GDP 建模。
+- `missing.json` 结构：
+
+```json
+{
+  "city": "上海",
+  "expected": ["年末常住人口", "地区生产总值", "..."],
+  "missing": ["人均地区生产总值"],
+  "fallback": [
+    {"metric": "人均地区生产总值", "fallback_region": "广东省",
+     "fallback_value": 11.2, "note": "市级未披露，此为上级地区口径，仅作参考"}
+  ]
+}
+```
+
+### 公报解析规则
+
+解析器在 `core/expoflow/bulletin.py`，按「一、综合」「五、国内贸易」等中文数字章节标题
+切分正文，再在对应章节内抽取。支持：
+
+- 指标名与数值之间的脚注 `[4]`、括注 `（初步核算数）`、系词 `为/达到/约`
+- 单位自动归一（元↔万元、万亿↔亿）
+- 限定语排除（「乡村休闲旅游接待游客」不算全市接待游客）
+- 抽不到就返回 `None`，进 `missing.json`，绝不估一个值
+
+新增城市时通常只需在 `sources.py` 登记数据源；措辞差异由解析器覆盖，
+除非出现全新指标才需要扩展 `bulletin.METRICS`。
+
+---
+
+## 6. 商业模式参数
 
 测算参数集中在项目 `project.json` 的 `model_overrides`：
 
@@ -169,7 +221,7 @@ expoflow stage financial_model <项目> --force
 
 ---
 
-## 6. Skills
+## 7. Skills
 
 12 个 Skill，遵循 [Agent Skills 规范](https://agentskills.io/specification)：
 
@@ -192,7 +244,7 @@ Skills 不引用任何 Agent 专属工具名，只说「做什么」，具体调
 
 ---
 
-## 7. 配置
+## 8. 配置
 
 ```bash
 cp .env.example .env
@@ -211,7 +263,7 @@ cp .env.example .env
 
 ---
 
-## 8. 跨平台
+## 9. 跨平台
 
 | 平台 | 中文字体 |
 |---|---|
@@ -228,7 +280,7 @@ Windows 控制台默认 GBK，直接跑输出含 `▶`/`✓` 的脚本会 `Unico
 
 ---
 
-## 9. 测试
+## 10. 测试
 
 ```bash
 python tests/run_all.py            # 全量回归（47 项）
@@ -250,7 +302,7 @@ python tests/run_acceptance.py
 
 ---
 
-## 10. 安全扫描
+## 11. 安全扫描
 
 发布前建议两条都跑：
 

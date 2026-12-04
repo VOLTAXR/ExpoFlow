@@ -8,7 +8,7 @@
 
 English | [中文](README.zh-CN.md)
 
-> **This is an Alpha release (v0.1.0-alpha).** The core pipeline is tested and works.
+> **This is an Alpha release (v0.2.0-alpha).** The core pipeline is tested and works.
 > Of six agents, only DSH has been verified end to end. Honestly marked in the matrix below —
 > no blanket "supported" claims.
 
@@ -190,11 +190,34 @@ Current status: **47 / 47 passing**. Details in the [verification report](docs/v
 
 ---
 
+## Supported cities
+
+Built-in data sources (every URL verified by actually fetching it):
+
+| City | City-level source | Province fallback | Indicators actually extractable |
+|---|---|---|---|
+| Suzhou | Suzhou Statistics Bureau, 2025 bulletin | — | GDP, population, per-capita GDP, retail, tourism, industry |
+| Beijing | Beijing Statistics Bureau, 2025 bulletin | — (municipality) | GDP, population, per-capita GDP, retail, income |
+| Shanghai | Shanghai Statistics Bureau, 2025 bulletin | — (municipality) | GDP, population, retail, tourism, exhibition count |
+| Guangzhou | Guangzhou Statistics Bureau, 2025 bulletin | Guangdong | GDP, population, per-capita GDP, retail, hotel/catering retail, tourism |
+| Shenzhen | Shenzhen Statistics Bureau, 2025 bulletin | Guangdong | GDP, population, per-capita GDP, retail, hotel/catering value added |
+
+Cities publish different indicators. Anything not published stays **empty and is listed in
+`missing.json`** — no estimation. For example Shanghai's 2025 bulletin does not state
+per-capita GDP, so that indicator is recorded as missing.
+
+Other cities must be registered in `core/expoflow/sources.py`; the collect stage fails
+loudly rather than mixing in another city's data.
+
+---
+
 ## Known limitations
 
-- Only **Suzhou** and national data sources are registered. Other cities must be added in
-  `core/expoflow/sources.py`, otherwise the collect stage fails loudly instead of mixing in
-  another city's data
+- Five cities are built in; others must be added in `core/expoflow/sources.py`, otherwise the
+  collect stage fails loudly instead of mixing in another city's data
+- The province fallback is wired for Guangzhou/Shenzhen, but the Guangdong bureau publishes its
+  bulletin as JS/attachment content, so it usually yields nothing parseable — the gap is
+  recorded honestly rather than filled
 - macOS / Linux are **not verified on real hardware** (path and font fallbacks are implemented)
 - No built-in LLM calls: semantic work is your agent's job, the core does deterministic
   computation and document generation only

@@ -47,6 +47,14 @@ class DataValidationError(ValueError):
     """数据不符合台账契约。"""
 
 
+def _same_region(a: str | None, b: str | None) -> bool:
+    """地区名是否同一层级（「苏州」≈「苏州市」；「广东省」≠「广州市」）。"""
+    na, nb = core.normalize_text(a), core.normalize_text(b)
+    if not na or not nb:
+        return False
+    return na in nb or nb in na
+
+
 @dataclass
 class Datum:
     data_id: str
@@ -234,18 +242,33 @@ class Ledger:
     def all(self) -> list[dict]:
         return list(self.data)
 
-    def by_metric(self, metric: str) -> list[dict]:
+    def by_metric(self, metric: str, region: str | None = None) -> list[dict]:
         key = core.normalize_text(metric)
-        return [r for r in self.data if key in core.normalize_text(r.get("metric"))]
+        rows = [r for r in self.data if key in core.normalize_text(r.get("metric"))]
+        if region is not None:
+            rows = [r for r in rows if _same_region(r.get("region"), region)]
+        return rows
 
-    def missing(self, expected: Iterable[str]) -> list[str]:
-        """返回缺失的指标名（value 为 null 也算缺失）。"""
+    def by_region(self, region: str) -> list[dict]:
+        return [r for r in self.data if _same_region(r.get("region"), region)]
+
+    def missing(self, expected: Iterable[str], region: str | None = None) -> list[str]:
+        """返回缺失的指标名（value 为 null 也算缺失）。
+
+        region 给定时只按该地区判定，避免"省级有数"掩盖"市级缺数"。
+        """
         out = []
         for name in expected:
-            rows = self.by_metric(name)
+            rows = self.by_metric(name, region=region)
             if not rows or all(r.get("value") is None for r in rows):
                 out.append(name)
         return out
+
+    def fallback_for(self, metric: str, city: str) -> list[dict]:
+        """找出该指标在非本级（省/国家）的可用数据，供 missing.json 说明回退。"""
+        rows = self.by_metric(metric)
+        return [r for r in rows
+                if not _same_region(r.get("region"), city) and r.get("value") is not None]
 
     def stats(self) -> dict:
         by_cat: dict[str, int] = {}

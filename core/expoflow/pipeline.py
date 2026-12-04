@@ -114,6 +114,11 @@ def collect_urls(project_id: str, urls: list[str], *, prefix: str = "manual",
 def extract_and_ingest(project_id: str, city: str, ledger: E.Ledger,
                        only_sources: list[str] | None = None,
                        category: str = "official_statistics") -> dict:
+    """从已采集原文抽取指标并入库。
+
+    关键：**region 取数据源自身的地区**，不再一律写成项目城市。
+    否则省级/国家级回退数据会被当成市级事实（v0.2.0 修复）。
+    """
     rdir = raw_dir(project_id)
     log = P.read_json(rdir / "collect_log.json", default={}) or {}
     extracted_rows: list[dict] = []
@@ -129,26 +134,44 @@ def extract_and_ingest(project_id: str, city: str, ledger: E.Ledger,
         path = P.project_dir(project_id) / rel
         if not path.exists():
             continue
+
+        # 数据源地区与层级：决定这条数据算市级还是回退数据
+        try:
+            src = SRC.get(entry["source_id"])
+            region = src.region
+            level = src.level
+        except KeyError:
+            region, level = city, "city"
+
         text = path.read_text(encoding="utf-8")
         warns = X.text_quality_warnings(text)
         for item in X.extract_city_metrics(text):
+            notes = None
+            metric_label = item.metric
+            if level != "city" and not SRC.same_region(region, city):
+                # 回退数据：指标名带上地区前缀，避免与市级同名指标混淆
+                metric_label = f"{region}{item.metric}"
+                notes = (f"{level} 级回退数据：{region}口径，"
+                         f"非{city}市级披露值，不得作为市级事实引用")
             datum = E.Datum(
-                data_id="", metric=item.metric, value=item.value, unit=item.unit,
-                region=city, period=item.period,
+                data_id="", metric=metric_label, value=item.value, unit=item.unit,
+                region=region, period=item.period,
                 source_name=entry["name"],
                 source_url=entry.get("final_url") or entry["url"],
                 publish_date=None, collected_at=P.today(),
                 caliber=item.caliber, category=category,
                 verify_status="single_source",
                 excerpt=item.excerpt, metric_key=item.metric_key,
+                notes=notes,
             )
             try:
                 row, is_new = ledger.add(datum)
-                extracted_rows.append({"metric": item.metric, "value": item.value,
+                extracted_rows.append({"metric": metric_label, "value": item.value,
                                        "is_new": is_new, "data_id": row.get("data_id"),
+                                       "region": region, "level": level,
                                        "source": entry["name"]})
             except E.DataValidationError as exc:
-                extracted_rows.append({"metric": item.metric, "error": str(exc)})
+                extracted_rows.append({"metric": metric_label, "error": str(exc)})
         if warns:
             P.log_event(project_id, "extract", "warn",
                         f"{entry['name']} 质量问题", warnings=warns)
@@ -193,15 +216,44 @@ def ingest_documents(project_id: str, city: str, ledger: E.Ledger,
     return {"count": len(added), "items": added}
 
 
-def compute_missing(project_id: str, expected: list[str]) -> dict:
+def compute_missing(project_id: str, expected: list[str],
+                    city: str | None = None) -> dict:
+    """计算缺失指标，并记录可用的省/国家级回退。
+
+    - 缺失判定只看**本级（市级）**数据：省级有数不代表市级披露。
+    - 若省/国家级存在同名指标，写进 fallback，供报告标注"回退参考"。
+    """
     ledger = E.Ledger(project_id)
-    missing = ledger.missing(expected)
+    if city is None:
+        proj = P.read_json(P.project_dir(project_id) / "project.json", default={}) or {}
+        city = proj.get("city") or ""
+    missing = ledger.missing(expected, region=city if city else None)
+
+    fallback = []
+    for name in missing:
+        rows = ledger.fallback_for(name, city) if city else []
+        if not rows:
+            continue
+        for r in rows:
+            fallback.append({
+                "metric": name,
+                "fallback_region": r.get("region"),
+                "fallback_value": r.get("value"),
+                "fallback_unit": r.get("unit"),
+                "source_name": r.get("source_name"),
+                "source_url": r.get("source_url"),
+                "note": "市级未披露，此为上级地区口径，仅作参考，不得当作市级事实",
+            })
+
     payload = {
         "generated_at": P.now_iso(),
+        "city": city,
         "expected": expected,
         "missing": missing,
+        "fallback": fallback,
         "note": ("缺失指标不做自动填充。请补采或由用户提供；"
-                 "缺失数据不得进入正式测算结论。"),
+                 "缺失数据不得进入正式测算结论。"
+                 "fallback 为上级地区同指标，仅供对照，已按地区隔离存储。"),
     }
     P.write_json(raw_dir(project_id) / "missing.json", payload)
     return payload

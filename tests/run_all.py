@@ -25,6 +25,8 @@ SUITES = [
     ("Schema 校验", "tests/validate_schemas.py"),
     ("Skills 规范", "tests/validate_skills.py"),
     ("项目验收", "tests/run_acceptance.py"),
+    ("公报解析器", "tests/test_bulletin_parser.py"),
+    ("四城离线回归", "tests/test_city_matrix.py"),
     ("端到端真实 CLI", "tests/test_e2e_cli.py"),
 ]
 

@@ -1,0 +1,47 @@
+{
+  "北京": {
+    "file": "北京-2025.txt",
+    "source_url": "https://tjj.beijing.gov.cn/tjsj_31433/tjgb_31445/ndgb_31446/202603/t20260326_4566469.html",
+    "title": "北京市2025年国民经济和社会发展统计公报",
+    "chars": 13064,
+    "sha256": "a2bd752199d9f39739a939e3926f3690",
+    "captured_at": "2026-12-04",
+    "note": "公开统计公报正文，仅用于离线解析回归测试；版权归原发布机构"
+  },
+  "上海": {
+    "file": "上海-2025.txt",
+    "source_url": "https://tjj.sh.gov.cn/tjgb/20260330/e0772941e8e041eaaad2df850b44ef98.html",
+    "title": "2025年上海市国民经济和社会发展统计公报_统计公报_上海市统计局",
+    "chars": 11457,
+    "sha256": "b7d138f69e041dbfbe8814a537ee9951",
+    "captured_at": "2026-12-04",
+    "note": "公开统计公报正文，仅用于离线解析回归测试；版权归原发布机构"
+  },
+  "广州": {
+    "file": "广州-2025.txt",
+    "source_url": "http://tjj.gz.gov.cn/stats_newtjyw/tjsj/tjgb/qstjgb/content/post_10800227.html",
+    "title": "2025年广州市国民经济和社会发展统计公报  广州市统计局网站",
+    "chars": 10589,
+    "sha256": "e9a7bbdb386077e07ed761bacedc38cd",
+    "captured_at": "2026-12-04",
+    "note": "公开统计公报正文，仅用于离线解析回归测试；版权归原发布机构"
+  },
+  "深圳": {
+    "file": "深圳-2025.txt",
+    "source_url": "https://tjj.sz.gov.cn/zwgk/zfxxgkml/tjsj/tjgb/content/post_12803919.html",
+    "title": "深圳市2025年国民经济和社会发展统计公报-统计公报-深圳市统计局网站",
+    "chars": 9322,
+    "sha256": "10725f482bdd26599ab570f5b8802be8",
+    "captured_at": "2026-12-04",
+    "note": "公开统计公报正文，仅用于离线解析回归测试；版权归原发布机构"
+  },
+  "苏州": {
+    "file": "苏州-2025.txt",
+    "source_url": "https://tjj.suzhou.gov.cn/sztjj/tjgb/202604/3dc4b574cabd4e86b36ec5d3280e927c.shtml",
+    "title": "2025年苏州市国民经济和社会发展统计公报 -\r\n\t\t\t苏州市统计局\r\n\t\t苏州市统计局",
+    "chars": 10497,
+    "sha256": "7d223a818e09ba09592579ac55cf0801",
+    "captured_at": "2026-12-04",
+    "note": "公开统计公报正文，仅用于离线解析回归测试；版权归原发布机构"
+  }
+}

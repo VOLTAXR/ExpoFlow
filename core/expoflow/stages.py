@@ -34,6 +34,18 @@ def _pdir(project_id: str) -> Path:
     return core.project_dir(project_id)
 
 
+def _city_rows(ledger: "E.Ledger", city: str | None) -> list[dict]:
+    """只取本级（市级）数据。
+
+    省/国家级回退数据留在台账里可追溯，但不能参与"该城市"的分析与测算，
+    否则省级 GDP 会被当成市级 GDP 用于建模（口径错误）。
+    """
+    if not city:
+        return ledger.all()
+    rows = ledger.by_region(city)
+    return rows if rows else ledger.all()
+
+
 def _write(project_id: str, rel: str, obj: Any) -> Path:
     return core.write_json(_pdir(project_id) / rel, obj)
 
@@ -114,11 +126,10 @@ def stage_collect(project_id: str, ctx: dict) -> dict:
     proj = core.read_json(pdir / "project.json", default={}) or {}
     city = proj.get("city") or ""
 
-    # 选择真实数据源：必须按城市严格匹配。
-    # 不回退到其它城市已登记的源——那会把别的城市的数据写进本项目台账
-    # （extract_and_ingest 用项目 city 作为 region），属于静默的数据污染。
-    sources = SRC.by_region(city) if city else []
-    if not sources:
+    # 选择数据源：市级 → 省级 → 国家级（回退链）。
+    # 不回退到「别的城市」已登记的源——那会把别的城市数据写进本项目台账。
+    city_chain = SRC.city_sources(city) if city else []
+    if not city_chain:
         registered = sorted({s.region for s in SRC.all_sources()})
         core.log_event(project_id, "collect", "error",
                        f"城市 {city!r} 未登记数据源",
@@ -129,12 +140,17 @@ def stage_collect(project_id: str, ctx: dict) -> dict:
             f"请在 core/expoflow/sources.py 登记该城市官方入口后重试，"
             f"或改用离线模式（collect --mode offline）导入本地资料。"
         )
-    sources = list(sources)
+
+    sources = SRC.chain_for_city(city)
+    levels = {s.level for s in sources}
+    core.log_event(project_id, "collect", "info",
+                   f"采集链：{len(city_chain)} 个市级源 + 回退层级 {sorted(levels)}")
 
     # pipeline.collect 不接受 space 参数（浏览器 space 由 EgoLiteBackend 内部决定），
     # 这里只传 project_id/sources，避免 TypeError 让整个 collect 阶段失败。
     res = PL.collect(project_id, sources)
     return {"summary": {"attempted": res["attempted"], "succeeded": res["succeeded"],
+                        "levels": sorted(levels),
                         "sources": [r["source_id"] for r in res["results"] if r["ok"]]}}
 
 
@@ -148,7 +164,7 @@ def stage_clean(project_id: str, ctx: dict) -> dict:
     before = ledger.stats()
 
     extract_res = PL.extract_and_ingest(project_id, city, ledger)
-    missing = PL.compute_missing(project_id, CITY_EXPECTED)
+    missing = PL.compute_missing(project_id, CITY_EXPECTED, city=city)
 
     # 时效标记刷新
     for row in ledger.data:
@@ -165,6 +181,7 @@ def stage_clean(project_id: str, ctx: dict) -> dict:
         "rows_after": after["total"],
         "extracted": extract_res["count"],
         "missing": missing["missing"],
+        "fallback": len(missing.get("fallback") or []),
         "by_freshness": after["by_freshness"],
         "null_values": after["null_values"],
         "note": "缺失指标已记录在 01-原始数据/missing.json；不做自动填充。",
@@ -192,7 +209,7 @@ def stage_market_analysis(project_id: str, ctx: dict) -> dict:
     pdir = _pdir(project_id)
     proj = core.read_json(pdir / "project.json", default={}) or {}
     ledger = E.Ledger(project_id)
-    rows = ledger.all()
+    rows = _city_rows(ledger, proj.get("city"))
 
     def pick(name: str) -> dict | None:
         for r in rows:
@@ -296,8 +313,9 @@ def stage_audience_analysis(project_id: str, ctx: dict) -> dict:
     proj = core.read_json(pdir / "project.json", default={}) or {}
     ledger = E.Ledger(project_id)
 
-    pop = next((r for r in ledger.all() if "常住人口" in (r.get("metric") or "")), None)
-    income = next((r for r in ledger.all() if "可支配收入" in (r.get("metric") or "")), None)
+    city_rows = _city_rows(ledger, proj.get("city"))
+    pop = next((r for r in city_rows if "常住人口" in (r.get("metric") or "")), None)
+    income = next((r for r in city_rows if "可支配收入" in (r.get("metric") or "")), None)
 
     segments = [
         {
@@ -379,8 +397,10 @@ def stage_financial_model(project_id: str, ctx: dict) -> dict:
     proj = core.read_json(pdir / "project.json", default={}) or {}
     ledger = E.Ledger(project_id)
 
+    city_rows = _city_rows(ledger, proj.get("city"))
+
     def num(metric_kw: str) -> float | None:
-        for r in ledger.all():
+        for r in city_rows:
             if metric_kw in (r.get("metric") or "") and isinstance(r.get("value"), (int, float)):
                 return float(r["value"])
         return None
